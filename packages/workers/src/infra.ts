@@ -79,6 +79,7 @@ export const ehrAuditStreamFunction = ehrTable.stream(
     enabled: false,
     timeout: "30s",
     memory: "128MB",
+    concurrency: 2,
     policies: [
       {
         actions: ["firehose:PutRecord", "firehose:PutRecordBatch"],
@@ -106,6 +107,7 @@ export const ehrOmopPipelineFunction = ehrTable.stream(
     enabled: false,
     timeout: "30s",
     memory: "128MB",
+    concurrency: 2,
     policies: [
       {
         actions: ["firehose:PutRecord", "firehose:PutRecordBatch"],

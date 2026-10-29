@@ -301,7 +301,15 @@
         ],
         "StreamSpecification": {
           "StreamViewType": "NEW_IMAGE"
-        }
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "DocumentsBucket": {
@@ -320,7 +328,26 @@
           "BlockPublicPolicy": true,
           "IgnorePublicAcls": true,
           "RestrictPublicBuckets": true
-        }
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "AbortIncompleteMultipartUploads",
+              "Status": "Enabled",
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+              }
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrAuditLogsBucket": {
@@ -346,16 +373,45 @@
               "Days": 1
             }
           }
-        }
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "AbortIncompleteMultipartUploads",
+              "Status": "Enabled",
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+              }
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrAnnotationDLQ": {
-      "Type": "AWS::SQS::Queue"
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
+      }
     },
     "EhrAnnotationQueue": {
       "Type": "AWS::SQS::Queue",
       "Properties": {
-        "VisibilityTimeout": 180,
+        "VisibilityTimeout": 720,
         "RedrivePolicy": {
           "deadLetterTargetArn": {
             "Fn::GetAtt": [
@@ -364,7 +420,15 @@
             ]
           },
           "maxReceiveCount": 3
-        }
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrBackendFunctionRole": {
@@ -481,6 +545,14 @@
               ]
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -550,6 +622,24 @@
             "ehr_annotation": {
               "Ref": "EhrAnnotationQueue"
             },
+            "SYNCPLOY_QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "EHR_ANNOTATION_QUEUE_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
             "SYNCPLOY_TOPIC_EHR_KILL_SWITCH": {
               "Ref": "EhrKillSwitchTopic"
             },
@@ -616,12 +706,37 @@
           }
         },
         "ReservedConcurrentExecutions": 2,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ],
         "PackageType": "Image"
       },
       "Metadata": {
         "Dockerfile": "Dockerfile",
         "DockerContext": ".",
         "DockerTag": "latest"
+      }
+    },
+    "LogGroupEhrBackendFunction": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${EhrBackendFunction}"
+        },
+        "RetentionInDays": 14,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrBackendFunctionUrl": {
@@ -812,6 +927,14 @@
               ]
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -878,6 +1001,24 @@
             },
             "ehr_annotation": {
               "Ref": "EhrAnnotationQueue"
+            },
+            "SYNCPLOY_QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "EHR_ANNOTATION_QUEUE_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
             },
             "SYNCPLOY_TOPIC_EHR_KILL_SWITCH": {
               "Ref": "EhrKillSwitchTopic"
@@ -957,7 +1098,32 @@
             "SAGEMAKER_ENDPOINT_NAME": "gliner-relex-endpoint"
           }
         },
-        "ReservedConcurrentExecutions": 2
+        "ReservedConcurrentExecutions": 2,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
+      }
+    },
+    "LogGroupEhrAnnotationWorkerFunction": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${EhrAnnotationWorkerFunction}"
+        },
+        "RetentionInDays": 14,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrAnnotationWorkerFunctionSQSEvent": {
@@ -988,6 +1154,14 @@
           {
             "Protocol": "email",
             "Endpoint": "harsh.vardhan.611@gmail.com"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
           }
         ]
       }
@@ -1073,6 +1247,14 @@
               ]
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -1139,6 +1321,24 @@
             },
             "ehr_annotation": {
               "Ref": "EhrAnnotationQueue"
+            },
+            "SYNCPLOY_QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "EHR_ANNOTATION_QUEUE_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
             },
             "SYNCPLOY_TOPIC_EHR_KILL_SWITCH": {
               "Ref": "EhrKillSwitchTopic"
@@ -1216,7 +1416,33 @@
               "Ref": "EhrBackendFunction"
             }
           }
-        }
+        },
+        "ReservedConcurrentExecutions": 2,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
+      }
+    },
+    "LogGroupEhrAuditStreamFunction": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${EhrAuditStreamFunction}"
+        },
+        "RetentionInDays": 14,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrAuditStreamFunctionDynamoDBStream": {
@@ -1236,6 +1462,8 @@
         "FunctionResponseTypes": [
           "ReportBatchItemFailures"
         ],
+        "MaximumRetryAttempts": 3,
+        "BisectBatchOnFunctionError": true,
         "Enabled": false
       }
     },
@@ -1320,6 +1548,14 @@
               ]
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -1386,6 +1622,24 @@
             },
             "ehr_annotation": {
               "Ref": "EhrAnnotationQueue"
+            },
+            "SYNCPLOY_QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "EHR_ANNOTATION_QUEUE_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
             },
             "SYNCPLOY_TOPIC_EHR_KILL_SWITCH": {
               "Ref": "EhrKillSwitchTopic"
@@ -1463,7 +1717,33 @@
               "Ref": "EhrBackendFunction"
             }
           }
-        }
+        },
+        "ReservedConcurrentExecutions": 2,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
+      }
+    },
+    "LogGroupEhrOmopPipelineFunction": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${EhrOmopPipelineFunction}"
+        },
+        "RetentionInDays": 14,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrOmopPipelineFunctionDynamoDBStream": {
@@ -1483,6 +1763,8 @@
         "FunctionResponseTypes": [
           "ReportBatchItemFailures"
         ],
+        "MaximumRetryAttempts": 3,
+        "BisectBatchOnFunctionError": true,
         "Enabled": false
       }
     },
@@ -1527,6 +1809,14 @@
                   ]
                 }
               ]
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
             }
           }
         ]
@@ -1596,6 +1886,24 @@
             "ehr_annotation": {
               "Ref": "EhrAnnotationQueue"
             },
+            "SYNCPLOY_QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "QUEUE_EHR_ANNOTATION_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
+            "EHR_ANNOTATION_QUEUE_ARN": {
+              "Fn::GetAtt": [
+                "EhrAnnotationQueue",
+                "Arn"
+              ]
+            },
             "SYNCPLOY_TOPIC_EHR_KILL_SWITCH": {
               "Ref": "EhrKillSwitchTopic"
             },
@@ -1672,7 +1980,32 @@
               "Ref": "EhrBackendFunction"
             }
           }
-        }
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
+      }
+    },
+    "LogGroupEhrLambdaKillSwitchFunction": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${EhrLambdaKillSwitchFunction}"
+        },
+        "RetentionInDays": 14,
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrLambdaKillSwitchFunctionSnsEventPermission": {
@@ -1763,6 +2096,14 @@
               "Stat": "Sum"
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -1820,6 +2161,7 @@
           "Version": "2012-10-17",
           "Statement": [
             {
+              "Sid": "AllowEventBridgedocumentsToehrannotation",
               "Effect": "Allow",
               "Principal": {
                 "Service": "events.amazonaws.com"
@@ -1902,6 +2244,14 @@
               ]
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -1930,7 +2280,15 @@
             "IntervalInSeconds": 900,
             "SizeInMBs": 5
           }
-        }
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrOmopFirehoseRole": {
@@ -1989,6 +2347,14 @@
               ]
             }
           }
+        ],
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
         ]
       }
     },
@@ -2019,7 +2385,15 @@
           },
           "Prefix": "omop/",
           "ErrorOutputPrefix": "omop-failures/"
-        }
+        },
+        "Tags": [
+          {
+            "Key": "StackName",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}"
+            }
+          }
+        ]
       }
     },
     "EhrUserPool": {
@@ -2045,6 +2419,11 @@
         },
         "AdminCreateUserConfig": {
           "AllowAdminCreateUserOnly": true
+        },
+        "UserPoolTags": {
+          "StackName": {
+            "Fn::Sub": "${AWS::StackName}"
+          }
         }
       }
     },
