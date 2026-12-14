@@ -22,19 +22,20 @@
                 "s3:GetBucket*",
                 "s3:PutBucket*",
                 "s3:ListBucket",
-                "s3:GetEncryptionConfiguration",
-                "s3:PutEncryptionConfiguration",
+                "s3:GetLifecycleConfiguration",
+                "s3:PutLifecycleConfiguration",
                 "s3:GetBucketNotification",
                 "s3:PutBucketNotification",
-                "s3:GetBucketPolicy",
-                "s3:PutBucketPolicy",
-                "s3:DeleteBucketPolicy"
+                "s3:GetBucketPublicAccessBlock",
+                "s3:PutBucketPublicAccessBlock",
+                "s3:GetBucketObjectLockConfiguration",
+                "s3:PutBucketObjectLockConfiguration",
+                "s3:GetBucketVersioning",
+                "s3:PutBucketVersioning"
             ],
             "Resource": [
                 "arn:aws:s3:::ehr-demo-docs-bucket",
-                "arn:aws:s3:::ehr-annotation-backend-documents",
                 "arn:aws:s3:::ehr-annotation-backend-audit-logs-<AWS_ACCOUNT_ID>",
-                "arn:aws:s3:::ehr-annotation-backend-*",
                 "arn:aws:s3:::aws-sam-cli-managed-default-*"
             ]
         },
@@ -48,9 +49,7 @@
             ],
             "Resource": [
                 "arn:aws:s3:::ehr-demo-docs-bucket/*",
-                "arn:aws:s3:::ehr-annotation-backend-documents/*",
                 "arn:aws:s3:::ehr-annotation-backend-audit-logs-<AWS_ACCOUNT_ID>/*",
-                "arn:aws:s3:::ehr-annotation-backend-*/*",
                 "arn:aws:s3:::aws-sam-cli-managed-default-*/*"
             ]
         },
@@ -64,14 +63,11 @@
                 "dynamodb:UpdateTable",
                 "dynamodb:TagResource",
                 "dynamodb:UntagResource",
-                "dynamodb:DescribeTimeToLive",
-                "dynamodb:UpdateTimeToLive"
+                "dynamodb:ListTagsOfResource"
             ],
             "Resource": [
                 "arn:aws:dynamodb:ap-south-1:<AWS_ACCOUNT_ID>:table/ehr-table",
-                "arn:aws:dynamodb:ap-south-1:<AWS_ACCOUNT_ID>:table/ehr-table/index/*",
-                "arn:aws:dynamodb:ap-south-1:<AWS_ACCOUNT_ID>:table/ehr-annotation-backend-*",
-                "arn:aws:dynamodb:ap-south-1:<AWS_ACCOUNT_ID>:table/ehr-annotation-backend-*/index/*"
+                "arn:aws:dynamodb:ap-south-1:<AWS_ACCOUNT_ID>:table/ehr-table/index/*"
             ]
         },
         {
@@ -88,6 +84,7 @@
                 "lambda:RemovePermission",
                 "lambda:TagResource",
                 "lambda:UntagResource",
+                "lambda:ListTags",
                 "lambda:PutFunctionConcurrency",
                 "lambda:DeleteFunctionConcurrency",
                 "lambda:CreateFunctionUrlConfig",
@@ -113,7 +110,8 @@
                 "sqs:GetQueueAttributes",
                 "sqs:SetQueueAttributes",
                 "sqs:TagQueue",
-                "sqs:UntagQueue"
+                "sqs:UntagQueue",
+                "sqs:ListQueueTags"
             ],
             "Resource": [
                 "arn:aws:sqs:ap-south-1:<AWS_ACCOUNT_ID>:ehr-annotation-backend-*"
@@ -130,11 +128,11 @@
                 "sns:Subscribe",
                 "sns:Unsubscribe",
                 "sns:TagResource",
-                "sns:UntagResource"
+                "sns:UntagResource",
+                "sns:ListTagsForResource"
             ],
             "Resource": [
-                "arn:aws:sns:ap-south-1:<AWS_ACCOUNT_ID>:ehr-annotation-backend-*",
-                "arn:aws:sns:ap-south-1:<AWS_ACCOUNT_ID>:EhrKillSwitchTopic-*"
+                "arn:aws:sns:ap-south-1:<AWS_ACCOUNT_ID>:EhrKillSwitchTopic-ehr-annotation-backend"
             ]
         },
         {
@@ -145,9 +143,7 @@
                 "events:DeleteRule",
                 "events:DescribeRule",
                 "events:PutTargets",
-                "events:RemoveTargets",
-                "events:TagResource",
-                "events:UntagResource"
+                "events:RemoveTargets"
             ],
             "Resource": [
                 "arn:aws:events:ap-south-1:<AWS_ACCOUNT_ID>:rule/ehr-annotation-backend-*"
@@ -159,11 +155,22 @@
             "Action": [
                 "cloudwatch:PutMetricAlarm",
                 "cloudwatch:DeleteAlarms",
-                "cloudwatch:DescribeAlarms"
+                "cloudwatch:DescribeAlarms",
+                "cloudwatch:TagResource",
+                "cloudwatch:UntagResource",
+                "cloudwatch:ListTagsForResource"
             ],
             "Resource": [
                 "arn:aws:cloudwatch:ap-south-1:<AWS_ACCOUNT_ID>:alarm:ehr-annotation-backend-*"
             ]
+        },
+        {
+            "Sid": "CloudWatchLogsDescribe",
+            "Effect": "Allow",
+            "Action": [
+                "logs:DescribeLogGroups"
+            ],
+            "Resource": "*"
         },
         {
             "Sid": "CloudWatchLogsManagement",
@@ -171,10 +178,10 @@
             "Action": [
                 "logs:CreateLogGroup",
                 "logs:DeleteLogGroup",
-                "logs:DescribeLogGroups",
                 "logs:PutRetentionPolicy",
                 "logs:TagResource",
-                "logs:UntagResource"
+                "logs:UntagResource",
+                "logs:ListTagsForResource"
             ],
             "Resource": [
                 "arn:aws:logs:ap-south-1:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/ehr-annotation-backend-*"
@@ -195,9 +202,10 @@
                 "iam:UpdateAssumeRolePolicy",
                 "iam:UpdateRole",
                 "iam:UpdateRoleDescription",
+                "iam:PassRole",
                 "iam:TagRole",
                 "iam:UntagRole",
-                "iam:PassRole"
+                "iam:ListRoleTags"
             ],
             "Resource": [
                 "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ehr-annotation-backend-*"
@@ -212,10 +220,12 @@
                 "firehose:DescribeDeliveryStream",
                 "firehose:UpdateDestination",
                 "firehose:TagDeliveryStream",
-                "firehose:UntagDeliveryStream"
+                "firehose:UntagDeliveryStream",
+                "firehose:ListTagsForDeliveryStream"
             ],
             "Resource": [
-                "arn:aws:firehose:ap-south-1:<AWS_ACCOUNT_ID>:deliverystream/ehr-annotation-backend-*"
+                "arn:aws:firehose:ap-south-1:<AWS_ACCOUNT_ID>:deliverystream/ehr-annotation-backend-AuditDeliveryStream",
+                "arn:aws:firehose:ap-south-1:<AWS_ACCOUNT_ID>:deliverystream/ehr-annotation-backend-OmopDeliveryStream"
             ]
         },
         {

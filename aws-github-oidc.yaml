@@ -72,13 +72,26 @@ Resources:
                   - s3:GetBucket*
                   - s3:PutBucket*
                   - s3:ListBucket
+                  - s3:GetLifecycleConfiguration
+                  - s3:PutLifecycleConfiguration
                   - s3:GetEncryptionConfiguration
                   - s3:PutEncryptionConfiguration
                   - s3:GetBucketNotification
                   - s3:PutBucketNotification
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:GetBucketObjectLockConfiguration
+                  - s3:PutBucketObjectLockConfiguration
+                  - s3:GetBucketVersioning
+                  - s3:PutBucketVersioning
+                  - s3:GetBucketPolicy
+                  - s3:PutBucketPolicy
+                  - s3:DeleteBucketPolicy
                 Resource:
                   - !Sub "arn:aws:s3:::ehr-demo-docs-bucket"
                   - !Sub "arn:aws:s3:::ehr-demo-processed-bucket"
+                  - !Sub "arn:aws:s3:::ehr-annotation-backend-audit-logs-${AWS::AccountId}"
+                  - !Sub "arn:aws:s3:::ehr-annotation-backend-*"
                   - !Sub "arn:aws:s3:::ehr-*frontend*"
                   - !Sub "arn:aws:s3:::aws-sam-cli-managed-default-*"
               - Sid: S3DeploymentAssetsManagement
@@ -91,6 +104,8 @@ Resources:
                   - !Sub "arn:aws:s3:::ehr-*frontend*/*"
                   - !Sub "arn:aws:s3:::aws-sam-cli-managed-default-*/*"
                   - !Sub "arn:aws:s3:::ehr-demo-docs-bucket/*"
+                  - !Sub "arn:aws:s3:::ehr-annotation-backend-audit-logs-${AWS::AccountId}/*"
+                  - !Sub "arn:aws:s3:::ehr-annotation-backend-*/*"
               - Sid: DynamoDBTableManagement
                 Effect: Allow
                 Action:
@@ -100,6 +115,7 @@ Resources:
                   - dynamodb:UpdateTable
                   - dynamodb:TagResource
                   - dynamodb:UntagResource
+                  - dynamodb:ListTagsOfResource
                 Resource:
                   - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/ehr-table"
                   - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/ehr-table/index/*"
@@ -109,12 +125,16 @@ Resources:
                   - lambda:CreateFunction
                   - lambda:DeleteFunction
                   - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
                   - lambda:UpdateFunctionCode
                   - lambda:UpdateFunctionConfiguration
                   - lambda:AddPermission
                   - lambda:RemovePermission
                   - lambda:TagResource
+                  - lambda:UntagResource
+                  - lambda:ListTags
                   - lambda:PutFunctionConcurrency
+                  - lambda:DeleteFunctionConcurrency
                   - lambda:CreateEventSourceMapping
                   - lambda:UpdateEventSourceMapping
                   - lambda:DeleteEventSourceMapping
@@ -148,6 +168,7 @@ Resources:
                   - firehose:UpdateDestination
                   - firehose:TagDeliveryStream
                   - firehose:UntagDeliveryStream
+                  - firehose:ListTagsForDeliveryStream
                 Resource:
                   - !Sub "arn:aws:firehose:${AWS::Region}:${AWS::AccountId}:deliverystream/ehr-annotation-backend-*"
               - Sid: SQSSNSAndEventsManagement
@@ -158,20 +179,31 @@ Resources:
                   - sqs:GetQueueAttributes
                   - sqs:SetQueueAttributes
                   - sqs:TagQueue
+                  - sqs:UntagQueue
+                  - sqs:ListQueueTags
                   - sns:CreateTopic
                   - sns:DeleteTopic
                   - sns:GetTopicAttributes
                   - sns:SetTopicAttributes
                   - sns:Subscribe
                   - sns:Unsubscribe
+                  - sns:TagResource
+                  - sns:UntagResource
+                  - sns:ListTagsForResource
+                  - sns:AddPermission
+                  - sns:RemovePermission
                   - events:PutRule
                   - events:DeleteRule
                   - events:DescribeRule
                   - events:PutTargets
                   - events:RemoveTargets
+                  - events:TagResource
+                  - events:UntagResource
+                  - events:ListTagsForResource
                 Resource:
                   - !Sub "arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:ehr-annotation-backend-*"
                   - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:EhrKillSwitchTopic-*"
+                  - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:ehr-annotation-backend-*"
                   - !Sub "arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/ehr-annotation-backend-*"
               - Sid: CloudWatchAlarms
                 Effect: Allow
@@ -179,6 +211,9 @@ Resources:
                   - cloudwatch:PutMetricAlarm
                   - cloudwatch:DeleteAlarms
                   - cloudwatch:DescribeAlarms
+                  - cloudwatch:TagResource
+                  - cloudwatch:UntagResource
+                  - cloudwatch:ListTagsForResource
                 Resource:
                   - !Sub "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:EhrLambdaTrafficAlarm-*"
                   - !Sub "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:ehr-*"
@@ -186,6 +221,10 @@ Resources:
                 Effect: Allow
                 Action:
                   - logs:DescribeLogGroups
+                Resource: "*"
+              - Sid: CloudWatchLogsDescribeStreams
+                Effect: Allow
+                Action:
                   - logs:DescribeLogStreams
                 Resource:
                   - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:*"
@@ -200,6 +239,9 @@ Resources:
                   - logs:DeleteLogStream
                   - logs:PutSubscriptionFilter
                   - logs:DeleteSubscriptionFilter
+                  - logs:TagResource
+                  - logs:UntagResource
+                  - logs:ListTagsForResource
                 Resource:
                   - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/ehr-annotation-backend-*"
                   - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:API-Gateway-Execution-Logs_*"
@@ -249,6 +291,7 @@ Resources:
                   - iam:UpdateRoleDescription
                   - iam:TagRole
                   - iam:UntagRole
+                  - iam:ListRoleTags
                   - iam:PassRole
                 Resource:
                   - !Sub "arn:aws:iam::${AWS::AccountId}:role/ehr-annotation-backend-*"
