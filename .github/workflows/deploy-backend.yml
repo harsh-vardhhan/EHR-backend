@@ -89,6 +89,43 @@ jobs:
             echo "Stack rollback complete."
           fi
 
+      - name: Remove unmanaged Lambda log groups before CloudFormation adoption
+        run: |
+          STACK_NAME="ehr-annotation-backend"
+          RESOURCES=$(aws cloudformation describe-stack-resources \
+            --stack-name "$STACK_NAME" \
+            --query "StackResources[?ResourceType=='AWS::Lambda::Function' || ResourceType=='AWS::Logs::LogGroup'].[ResourceType,LogicalResourceId,PhysicalResourceId]" \
+            --output text 2>/dev/null || true)
+
+          if [ -z "$RESOURCES" ]; then
+            echo "Stack $STACK_NAME not found or has no Lambda/LogGroup resources yet."
+            exit 0
+          fi
+
+          MANAGED_LOG_GROUPS=$(printf '%s\n' "$RESOURCES" | awk '$1=="AWS::Logs::LogGroup" {print $2}')
+
+          printf '%s\n' "$RESOURCES" | awk '$1=="AWS::Lambda::Function" {print $2, $3}' | while read -r LOGICAL_ID PHYSICAL_ID; do
+            [ -z "$LOGICAL_ID" ] && continue
+            [ -z "$PHYSICAL_ID" ] && continue
+            [ "$PHYSICAL_ID" = "None" ] && continue
+            EXPECTED_LG_LOGICAL_ID="LogGroup${LOGICAL_ID}"
+            if printf '%s\n' "$MANAGED_LOG_GROUPS" | grep -qx "$EXPECTED_LG_LOGICAL_ID"; then
+              echo "Log group $EXPECTED_LG_LOGICAL_ID is already managed by stack."
+              continue
+            fi
+
+            LG_NAME="/aws/lambda/${PHYSICAL_ID}"
+            EXISTING=$(aws logs describe-log-groups \
+              --log-group-name-prefix "$LG_NAME" \
+              --query "logGroups[?logGroupName=='${LG_NAME}'].logGroupName" \
+              --output text 2>/dev/null || true)
+
+            if [ "$EXISTING" = "$LG_NAME" ]; then
+              echo "Deleting unmanaged pre-existing log group $LG_NAME so CloudFormation can adopt $EXPECTED_LG_LOGICAL_ID..."
+              aws logs delete-log-group --log-group-name "$LG_NAME"
+            fi
+          done
+
       - name: SAM Deploy
         run: |
           sam deploy --no-confirm-changeset \
