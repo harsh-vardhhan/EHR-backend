@@ -221,6 +221,10 @@ Resources:
                 Effect: Allow
                 Action:
                   - logs:DescribeLogGroups
+                Resource: "*"
+              - Sid: CloudWatchLogsDescribeStreams
+                Effect: Allow
+                Action:
                   - logs:DescribeLogStreams
                 Resource:
                   - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:*"

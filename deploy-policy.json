@@ -170,9 +170,7 @@
             "Action": [
                 "logs:DescribeLogGroups"
             ],
-            "Resource": [
-                "arn:aws:logs:ap-south-1:<AWS_ACCOUNT_ID>:log-group:*"
-            ]
+            "Resource": "*"
         },
         {
             "Sid": "CloudWatchLogsManagement",
