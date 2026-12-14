@@ -152,27 +152,65 @@ jobs:
             --query TemplateBody \
             --output json > /tmp/current-template.json
 
-          python3 - /tmp/current-template.json "$IMPORT_LIST" /tmp/import-template.json <<'PY'
-          import json, sys
+          python3 - /tmp/current-template.json "$IMPORT_LIST" /tmp/import-template.out <<'PY'
+          import json, re, sys
           cur_path, import_path, out_path = sys.argv[1:4]
           with open(cur_path) as f:
               tpl = json.load(f)
           if isinstance(tpl, str):
-              tpl = json.loads(tpl)
+              try:
+                  tpl = json.loads(tpl)
+              except json.JSONDecodeError:
+                  pass
+
           with open(import_path) as f:
               imports = json.load(f)
-          resources = tpl.setdefault("Resources", {})
-          for item in imports:
-              resources[item["LogicalResourceId"]] = {
-                  "Type": "AWS::Logs::LogGroup",
-                  "DeletionPolicy": "Retain",
-                  "Properties": {
-                      "LogGroupName": item["ResourceIdentifier"]["LogGroupName"],
-                      "RetentionInDays": 14,
-                  },
-              }
-          with open(out_path, "w") as f:
-              json.dump(tpl, f)
+
+          if isinstance(tpl, dict):
+              resources = tpl.setdefault("Resources", {})
+              for item in imports:
+                  resources[item["LogicalResourceId"]] = {
+                      "Type": "AWS::Logs::LogGroup",
+                      "DeletionPolicy": "Retain",
+                      "Properties": {
+                          "LogGroupName": item["ResourceIdentifier"]["LogGroupName"],
+                          "RetentionInDays": 14,
+                      },
+                  }
+              with open(out_path, "w") as f:
+                  json.dump(tpl, f)
+          elif isinstance(tpl, str):
+              lines = tpl.splitlines(keepends=True)
+              res_idx = next(
+                  (i for i, line in enumerate(lines) if re.match(r"^Resources:\s*(#.*)?$", line)),
+                  None,
+              )
+              if res_idx is None:
+                  raise RuntimeError("Could not locate top-level Resources: block in YAML template")
+              child_indent = "  "
+              for j in range(res_idx + 1, len(lines)):
+                  m = re.match(r"^([ \t]+)\S", lines[j])
+                  if m and not lines[j].lstrip().startswith("#"):
+                      child_indent = m.group(1)
+                      break
+              sub1 = child_indent + "  "
+              sub2 = child_indent + "    "
+              blocks = []
+              for item in imports:
+                  lg_name = item["ResourceIdentifier"]["LogGroupName"]
+                  blocks.append(
+                      f"{child_indent}{item['LogicalResourceId']}:\n"
+                      f"{sub1}Type: AWS::Logs::LogGroup\n"
+                      f"{sub1}DeletionPolicy: Retain\n"
+                      f"{sub1}Properties:\n"
+                      f"{sub2}LogGroupName: {json.dumps(lg_name)}\n"
+                      f"{sub2}RetentionInDays: 14\n"
+                  )
+              new_tpl = "".join(lines[: res_idx + 1]) + "".join(blocks) + "".join(lines[res_idx + 1 :])
+              with open(out_path, "w") as f:
+                  f.write(new_tpl)
+          else:
+              raise RuntimeError(f"Unsupported TemplateBody type: {type(tpl)}")
           PY
 
           SAM_BUCKET=$(aws cloudformation describe-stacks \
@@ -185,8 +223,8 @@ jobs:
           fi
 
           AWS_REGION_VAL=$(aws configure get region || echo "${AWS_REGION:-ap-south-1}")
-          S3_KEY="import-templates/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
-          aws s3 cp /tmp/import-template.json "s3://${SAM_BUCKET}/${S3_KEY}"
+          S3_KEY="import-templates/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.template"
+          aws s3 cp /tmp/import-template.out "s3://${SAM_BUCKET}/${S3_KEY}"
           TEMPLATE_URL="https://s3.${AWS_REGION_VAL}.amazonaws.com/${SAM_BUCKET}/${S3_KEY}"
 
           CS_NAME="import-log-groups-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
