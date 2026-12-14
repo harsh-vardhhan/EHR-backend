@@ -91,9 +91,10 @@ export const ehrOmopDeliveryStream = new DeliveryStream("OmopDeliveryStream", {
 });
 
 // SQS Annotation Queue with Dead Letter Queue
+// visibilityTimeout is set to 720s (6x the 120s worker timeout) per AWS best practices to prevent duplicate execution storms
 export const ehrAnnotationQueue = new Queue("ehr_annotation", {
   logicalId: "EhrAnnotationQueue",
-  visibilityTimeout: "180s",
+  visibilityTimeout: "720s",
   deadLetterQueue: {
     maxReceiveCount: 3,
     logicalId: "EhrAnnotationDLQ",
