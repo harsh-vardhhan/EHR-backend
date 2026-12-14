@@ -1,4 +1,5 @@
-import { t, type Static } from 'elysia';
+import { t } from 'elysia';
+import type { Static } from 'typebox';
 import { MEDICAL_ENTITIES } from '../constants/labels';
 
 export const LabelSchema = t.Union([

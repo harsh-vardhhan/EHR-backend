@@ -25,7 +25,7 @@ export const documentsApp = new Elysia({ prefix: '/documents' })
       error instanceof Error
         ? error.message
         : typeof error === 'object' && error !== null && 'message' in error
-          ? String((error as { message: unknown }).message)
+          ? String(error.message)
           : 'An unexpected error occurred';
     const isNotFound = message.toLowerCase().includes('not found');
     set.status = isNotFound ? 404 : 500;
@@ -36,33 +36,33 @@ export const documentsApp = new Elysia({ prefix: '/documents' })
   })
   .get(
     '/',
+    {
+      response: t.Array(DocumentSchema),
+    },
     async () => {
       const docs = await documentsService.getDocuments();
       return docs;
     },
-    {
-      response: t.Array(DocumentSchema),
-    },
   )
   .get(
     '/:id',
-    async ({ params: { id } }) => {
-      const doc = await documentsService.getDocument(id);
-      return doc;
-    },
     {
       params: idParamSchema,
       response: DocumentSchema,
     },
+    async ({ params: { id } }) => {
+      const doc = await documentsService.getDocument(id);
+      return doc;
+    },
   )
   .get(
     '/:id/audit',
-    async ({ params: { id } }) => {
-      const auditLogs = await auditService.getAuditLogs(id);
-      return auditLogs;
-    },
     {
       params: idParamSchema,
       response: t.Array(AuditLogSchema),
+    },
+    async ({ params: { id } }) => {
+      const auditLogs = await auditService.getAuditLogs(id);
+      return auditLogs;
     },
   );

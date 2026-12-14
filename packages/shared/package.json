@@ -13,18 +13,18 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1045.0",
-    "@aws-sdk/client-firehose": "^3.1045.0",
-    "@aws-sdk/client-lambda": "^3.1063.0",
-    "@aws-sdk/client-s3": "^3.1045.0",
-    "@aws-sdk/client-sagemaker-runtime": "^3.1063.0",
-    "@aws-sdk/client-sqs": "^3.1052.0",
-    "@aws-sdk/lib-dynamodb": "^3.1045.0",
-    "@sinclair/typebox": "^0.34.52",
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
+    "@aws-sdk/client-firehose": "^3.1189.0",
+    "@aws-sdk/client-lambda": "^3.1189.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/client-sagemaker-runtime": "^3.1189.0",
+    "@aws-sdk/client-sqs": "^3.1189.0",
+    "@aws-sdk/lib-dynamodb": "^3.1189.0",
     "@syncploy/sdk": "^0.1.7",
-    "dotenv": "^17.4.2",
-    "electrodb": "^3.9.1",
-    "elysia": "^1.1.20",
-    "zod": "^3.25.76"
+    "dotenv": "^18.0.10",
+    "electrodb": "^3.9.3",
+    "elysia": "2.0.0-rc.9",
+    "typebox": "^1.4.9",
+    "zod": "^4.6.7"
   }
 }

@@ -24,7 +24,10 @@ export function createCheckDuplicateStep(
 ) {
   return createStep({
     id: 'check-duplicate',
-    inputSchema: z.object({}),
+    inputSchema: z.object({
+      documentId: z.string(),
+      text: z.string(),
+    }),
     outputSchema: z.object({
       isDuplicate: z.boolean(),
     }),
@@ -51,7 +54,9 @@ export function createCheckDuplicateStep(
 export function createScrubPiiStep(piiScrubber: PiiScrubberService) {
   return createStep({
     id: 'scrub-pii',
-    inputSchema: z.object({}),
+    inputSchema: z.object({
+      isDuplicate: z.boolean(),
+    }),
     outputSchema: z.object({
       scrubbedText: z.string(),
       detections: z.array(piiDetectionSchema),
