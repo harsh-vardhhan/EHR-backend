@@ -89,7 +89,7 @@ jobs:
             echo "Stack rollback complete."
           fi
 
-      - name: Remove unmanaged Lambda log groups before CloudFormation adoption
+      - name: Import unmanaged Lambda log groups into CloudFormation stack
         run: |
           STACK_NAME="ehr-annotation-backend"
           RESOURCES=$(aws cloudformation describe-stack-resources \
@@ -103,11 +103,13 @@ jobs:
           fi
 
           MANAGED_LOG_GROUPS=$(printf '%s\n' "$RESOURCES" | awk '$1=="AWS::Logs::LogGroup" {print $2}')
+          IMPORT_LIST="/tmp/resources-to-import.json"
+          printf '[]\n' > "$IMPORT_LIST"
 
-          printf '%s\n' "$RESOURCES" | awk '$1=="AWS::Lambda::Function" {print $2, $3}' | while read -r LOGICAL_ID PHYSICAL_ID; do
-            [ -z "$LOGICAL_ID" ] && continue
-            [ -z "$PHYSICAL_ID" ] && continue
-            [ "$PHYSICAL_ID" = "None" ] && continue
+          while read -r LOGICAL_ID PHYSICAL_ID; do
+            if [ -z "$LOGICAL_ID" ] || [ -z "$PHYSICAL_ID" ] || [ "$PHYSICAL_ID" = "None" ]; then
+              continue
+            fi
             EXPECTED_LG_LOGICAL_ID="LogGroup${LOGICAL_ID}"
             if printf '%s\n' "$MANAGED_LOG_GROUPS" | grep -qx "$EXPECTED_LG_LOGICAL_ID"; then
               echo "Log group $EXPECTED_LG_LOGICAL_ID is already managed by stack."
@@ -121,10 +123,115 @@ jobs:
               --output text 2>/dev/null || true)
 
             if [ "$EXISTING" = "$LG_NAME" ]; then
-              echo "Deleting unmanaged pre-existing log group $LG_NAME so CloudFormation can adopt $EXPECTED_LG_LOGICAL_ID..."
-              aws logs delete-log-group --log-group-name "$LG_NAME"
+              echo "Queueing existing unmanaged log group $LG_NAME for CloudFormation import as $EXPECTED_LG_LOGICAL_ID..."
+              python3 - "$IMPORT_LIST" "$EXPECTED_LG_LOGICAL_ID" "$LG_NAME" <<'PY'
+          import json, sys
+          path, logical_id, lg_name = sys.argv[1:4]
+          with open(path) as f:
+              items = json.load(f)
+          items.append({
+              "ResourceType": "AWS::Logs::LogGroup",
+              "LogicalResourceId": logical_id,
+              "ResourceIdentifier": {"LogGroupName": lg_name},
+          })
+          with open(path, "w") as f:
+              json.dump(items, f)
+          PY
             fi
+          done < <(printf '%s\n' "$RESOURCES" | awk '$1=="AWS::Lambda::Function" {print $2, $3}')
+
+          IMPORT_COUNT=$(python3 -c "import json; print(len(json.load(open('$IMPORT_LIST'))))")
+          if [ "$IMPORT_COUNT" -eq 0 ]; then
+            echo "No unmanaged pre-existing Lambda log groups to import."
+            exit 0
+          fi
+
+          aws cloudformation get-template \
+            --stack-name "$STACK_NAME" \
+            --template-stage Original \
+            --query TemplateBody \
+            --output json > /tmp/current-template.json
+
+          python3 - /tmp/current-template.json "$IMPORT_LIST" /tmp/import-template.json <<'PY'
+          import json, sys
+          cur_path, import_path, out_path = sys.argv[1:4]
+          with open(cur_path) as f:
+              tpl = json.load(f)
+          if isinstance(tpl, str):
+              tpl = json.loads(tpl)
+          with open(import_path) as f:
+              imports = json.load(f)
+          resources = tpl.setdefault("Resources", {})
+          for item in imports:
+              resources[item["LogicalResourceId"]] = {
+                  "Type": "AWS::Logs::LogGroup",
+                  "DeletionPolicy": "Retain",
+                  "Properties": {
+                      "LogGroupName": item["ResourceIdentifier"]["LogGroupName"],
+                      "RetentionInDays": 14,
+                  },
+              }
+          with open(out_path, "w") as f:
+              json.dump(tpl, f)
+          PY
+
+          SAM_BUCKET=$(aws cloudformation describe-stacks \
+            --stack-name aws-sam-cli-managed-default \
+            --query "Stacks[0].Outputs[?OutputKey=='SourceBucket'].OutputValue" \
+            --output text)
+          if [ -z "$SAM_BUCKET" ] || [ "$SAM_BUCKET" = "None" ]; then
+            echo "Failed to resolve SAM managed SourceBucket for import template upload."
+            exit 1
+          fi
+
+          AWS_REGION_VAL=$(aws configure get region || echo "${AWS_REGION:-ap-south-1}")
+          S3_KEY="import-templates/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+          aws s3 cp /tmp/import-template.json "s3://${SAM_BUCKET}/${S3_KEY}"
+          TEMPLATE_URL="https://s3.${AWS_REGION_VAL}.amazonaws.com/${SAM_BUCKET}/${S3_KEY}"
+
+          CS_NAME="import-log-groups-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          PARAM_ARGS=$(aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Parameters[].ParameterKey" \
+            --output text 2>/dev/null || true)
+
+          PARAM_FLAGS=()
+          for PKEY in $PARAM_ARGS; do
+            if [ -z "$PKEY" ] || [ "$PKEY" = "None" ]; then
+              continue
+            fi
+            PARAM_FLAGS+=("ParameterKey=${PKEY},UsePreviousValue=true")
           done
+
+          if [ "${#PARAM_FLAGS[@]}" -gt 0 ]; then
+            aws cloudformation create-change-set \
+              --stack-name "$STACK_NAME" \
+              --change-set-name "$CS_NAME" \
+              --change-set-type IMPORT \
+              --template-url "$TEMPLATE_URL" \
+              --resources-to-import "file://${IMPORT_LIST}" \
+              --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
+              --parameters "${PARAM_FLAGS[@]}"
+          else
+            aws cloudformation create-change-set \
+              --stack-name "$STACK_NAME" \
+              --change-set-name "$CS_NAME" \
+              --change-set-type IMPORT \
+              --template-url "$TEMPLATE_URL" \
+              --resources-to-import "file://${IMPORT_LIST}" \
+              --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
+          fi
+
+          aws cloudformation wait change-set-create-complete \
+            --stack-name "$STACK_NAME" \
+            --change-set-name "$CS_NAME"
+          aws cloudformation execute-change-set \
+            --stack-name "$STACK_NAME" \
+            --change-set-name "$CS_NAME"
+          aws cloudformation wait stack-import-complete \
+            --stack-name "$STACK_NAME"
+          aws s3 rm "s3://${SAM_BUCKET}/${S3_KEY}" || true
+          echo "Imported $IMPORT_COUNT existing Lambda log group(s) into stack $STACK_NAME."
 
       - name: SAM Deploy
         run: |
