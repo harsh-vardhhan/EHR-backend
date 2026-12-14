@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   AnnotationsService,
   annotationsService,
+  extractClinicalEntities,
 } from 'shared';
 import { PiiScrubberService } from './pii-scrubber.service';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -22,6 +23,7 @@ export class MastraService {
     private annotationsService: AnnotationsService,
     private s3Client = new S3Client({}),
     private piiScrubber = new PiiScrubberService(),
+    private extractEntities = extractClinicalEntities,
   ) {
     const workflow = this.initWorkflow();
     this.mastra = new Mastra({
@@ -82,7 +84,7 @@ export class MastraService {
     );
     const scrubPiiStep = createScrubPiiStep(this.piiScrubber);
     const saveScrubbedTextStep = createSaveScrubbedTextStep(this.s3Client);
-    const extractionStep = createExtractionStep();
+    const extractionStep = createExtractionStep(this.extractEntities);
     const resolveAndSaveStep = createResolveAndSaveStep(
       this.annotationsService,
     );

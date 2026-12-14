@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
+    "test": "bun test",
     "test:dlq": "bun run src/scripts/test-dlq.ts",
     "test:kill-switch": "bun run src/scripts/test-kill-switch.ts",
     "test:local-worker": "bun run src/scripts/test-local-worker.ts",

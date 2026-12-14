@@ -124,7 +124,9 @@ export function createSaveScrubbedTextStep(s3Client: S3Client) {
   });
 }
 
-export function createExtractionStep() {
+export function createExtractionStep(
+  extractEntities: typeof extractClinicalEntities = extractClinicalEntities,
+) {
   return createStep({
     id: 'extract-entities',
     inputSchema: z.object({
@@ -146,8 +148,7 @@ export function createExtractionStep() {
         return { entities: [], relations: [], skipped: true };
       }
 
-      const { entities, relations } =
-        await extractClinicalEntities(scrubbedText);
+      const { entities, relations } = await extractEntities(scrubbedText);
       return { entities, relations, skipped: false };
     },
   });
