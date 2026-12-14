@@ -24,7 +24,10 @@ export function createCheckDuplicateStep(
 ) {
   return createStep({
     id: 'check-duplicate',
-    inputSchema: z.object({}),
+    inputSchema: z.object({
+      documentId: z.string(),
+      text: z.string(),
+    }),
     outputSchema: z.object({
       isDuplicate: z.boolean(),
     }),
@@ -51,7 +54,9 @@ export function createCheckDuplicateStep(
 export function createScrubPiiStep(piiScrubber: PiiScrubberService) {
   return createStep({
     id: 'scrub-pii',
-    inputSchema: z.object({}),
+    inputSchema: z.object({
+      isDuplicate: z.boolean(),
+    }),
     outputSchema: z.object({
       scrubbedText: z.string(),
       detections: z.array(piiDetectionSchema),
@@ -119,7 +124,9 @@ export function createSaveScrubbedTextStep(s3Client: S3Client) {
   });
 }
 
-export function createExtractionStep() {
+export function createExtractionStep(
+  extractEntities: typeof extractClinicalEntities = extractClinicalEntities,
+) {
   return createStep({
     id: 'extract-entities',
     inputSchema: z.object({
@@ -141,8 +148,7 @@ export function createExtractionStep() {
         return { entities: [], relations: [], skipped: true };
       }
 
-      const { entities, relations } =
-        await extractClinicalEntities(scrubbedText);
+      const { entities, relations } = await extractEntities(scrubbedText);
       return { entities, relations, skipped: false };
     },
   });

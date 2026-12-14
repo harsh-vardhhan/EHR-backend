@@ -3,30 +3,31 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
+    "test": "bun test",
     "test:dlq": "bun run src/scripts/test-dlq.ts",
     "test:kill-switch": "bun run src/scripts/test-kill-switch.ts",
     "test:local-worker": "bun run src/scripts/test-local-worker.ts",
     "verify:sagemaker": "bun run src/scripts/verify-sagemaker.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1045.0",
-    "@aws-sdk/client-firehose": "^3.1045.0",
-    "@aws-sdk/client-lambda": "^3.1063.0",
-    "@aws-sdk/client-s3": "^3.1045.0",
-    "@aws-sdk/client-sagemaker-runtime": "^3.1063.0",
-    "@aws-sdk/client-sqs": "^3.1052.0",
-    "@aws-sdk/lib-dynamodb": "^3.1045.0",
-    "@mastra/core": "^1.32.1",
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
+    "@aws-sdk/client-firehose": "^3.1189.0",
+    "@aws-sdk/client-lambda": "^3.1189.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/client-sagemaker-runtime": "^3.1189.0",
+    "@aws-sdk/client-sqs": "^3.1189.0",
+    "@aws-sdk/lib-dynamodb": "^3.1189.0",
+    "@mastra/core": "^1.89.0",
     "@syncploy/sdk": "^0.1.7",
     "aws-lambda": "^1.0.7",
-    "dotenv": "^17.4.2",
-    "zod": "^3.25.76",
+    "dotenv": "^18.0.10",
+    "zod": "^4.6.7",
     "shared": "*"
   },
   "devDependencies": {
-    "@types/aws-lambda": "^8.10.161",
-    "@types/bun": "^1.1.14",
-    "esbuild": "^0.28.0",
-    "typescript": "^5.7.3"
+    "@types/aws-lambda": "^8.10.165",
+    "@types/bun": "^1.4.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
   }
 }

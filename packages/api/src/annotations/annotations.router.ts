@@ -97,7 +97,7 @@ export const annotationsApp = new Elysia({ prefix: '/annotations' })
       error instanceof Error
         ? error.message
         : typeof error === 'object' && error !== null && 'message' in error
-          ? String((error as { message: unknown }).message)
+          ? String(error.message)
           : 'An unexpected error occurred';
     const isNotFound = message.toLowerCase().includes('not found');
     set.status = isNotFound ? 404 : 400;
@@ -108,29 +108,33 @@ export const annotationsApp = new Elysia({ prefix: '/annotations' })
   })
   .get(
     '/search',
-    async ({ query }) => {
-      const annotations = await annotationsService.searchAnnotations(query);
-      return annotations;
-    },
     {
       query: searchQuerySchema,
       response: t.Array(AnnotationSchema),
     },
+    async ({ query }) => {
+      const annotations = await annotationsService.searchAnnotations(query);
+      return annotations;
+    },
   )
   .get(
     '/',
+    {
+      query: documentIdQuerySchema,
+      response: t.Array(AnnotationSchema),
+    },
     async ({ query: { documentId } }) => {
       const annotations =
         await annotationsService.getAnnotationsByDocument(documentId);
       return annotations;
     },
-    {
-      query: documentIdQuerySchema,
-      response: t.Array(AnnotationSchema),
-    },
   )
   .post(
     '/',
+    {
+      body: createAnnotationSchema,
+      response: AnnotationSchema,
+    },
     async ({ body, set }) => {
       if (body.startOffset > body.endOffset) {
         throw new Error('startOffset must be less than or equal to endOffset');
@@ -139,13 +143,20 @@ export const annotationsApp = new Elysia({ prefix: '/annotations' })
       set.status = 201;
       return newAnnotation;
     },
-    {
-      body: createAnnotationSchema,
-      response: AnnotationSchema,
-    },
   )
   .patch(
     '/:id',
+    {
+      params: uuidParamSchema,
+      body: updateAnnotationSchema,
+      response: {
+        200: AnnotationSchema,
+        401: t.Object({
+          error: t.String(),
+          message: t.String(),
+        }),
+      },
+    },
     async ({ params: { id }, body, request, set }) => {
       if (
         body.startOffset !== undefined &&
@@ -187,65 +198,43 @@ export const annotationsApp = new Elysia({ prefix: '/annotations' })
       );
       return updatedAnnotation;
     },
-    {
-      params: uuidParamSchema,
-      body: updateAnnotationSchema,
-      response: {
-        200: AnnotationSchema,
-        401: t.Object({
-          error: t.String(),
-          message: t.String(),
-        }),
-      },
-    },
   )
   .delete(
     '/:id',
-    async ({ params: { id } }) => {
-      await annotationsService.deleteAnnotation(id);
-      return { success: true };
-    },
     {
       params: uuidParamSchema,
       response: t.Object({ success: t.Boolean() }),
     },
+    async ({ params: { id } }) => {
+      await annotationsService.deleteAnnotation(id);
+      return { success: true };
+    },
   )
   .get(
     '/relationships',
+    {
+      query: documentIdQuerySchema,
+      response: t.Array(RelationshipSchema),
+    },
     async ({ query: { documentId } }) => {
       const relationships =
         await relationshipsService.getRelationshipsByDocument(documentId);
       return relationships;
     },
-    {
-      query: documentIdQuerySchema,
-      response: t.Array(RelationshipSchema),
-    },
   )
   .post(
     '/relationships',
-    async ({ body }) => {
-      const newRel = await relationshipsService.createRelationship(body);
-      return newRel;
-    },
     {
       body: createRelationshipSchema,
       response: RelationshipSchema,
     },
+    async ({ body }) => {
+      const newRel = await relationshipsService.createRelationship(body);
+      return newRel;
+    },
   )
   .delete(
     '/relationships/:relationshipId',
-    async ({ params: { relationshipId }, query: { documentId }, set }) => {
-      if (!documentId) {
-        set.status = 400;
-        return {
-          error: 'Bad Request',
-          message: 'documentId query parameter is required',
-        };
-      }
-      await relationshipsService.deleteRelationship(documentId, relationshipId);
-      return { success: true };
-    },
     {
       params: t.Object({
         relationshipId: t.String({
@@ -260,5 +249,16 @@ export const annotationsApp = new Elysia({ prefix: '/annotations' })
         200: t.Object({ success: t.Boolean() }),
         400: t.Object({ error: t.String(), message: t.String() }),
       },
+    },
+    async ({ params: { relationshipId }, query: { documentId }, set }) => {
+      if (!documentId) {
+        set.status = 400;
+        return {
+          error: 'Bad Request',
+          message: 'documentId query parameter is required',
+        };
+      }
+      await relationshipsService.deleteRelationship(documentId, relationshipId);
+      return { success: true };
     },
   );

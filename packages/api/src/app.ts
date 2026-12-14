@@ -1,4 +1,4 @@
-import { Elysia } from 'elysia';
+import { Elysia, status } from 'elysia';
 import { cors } from '@elysiajs/cors';
 import { rateLimit } from 'elysia-rate-limit';
 import { documentsApp } from './documents/documents.router';
@@ -52,7 +52,7 @@ export const app = new Elysia()
       console.log(`[Elysia Logger] ${request.method} ${url.pathname}`);
     }
   })
-  .onBeforeHandle(({ request, set }) => {
+  .onBeforeHandle('global', ({ request }) => {
     const url = new URL(request.url);
     if (url.pathname === '/' || request.method === 'OPTIONS') {
       return;
@@ -62,27 +62,30 @@ export const app = new Elysia()
     const originSecret = request.headers.get('x-origin-verify');
 
     if (origin && !config.allowedOrigins.has(origin)) {
-      set.status = 403;
-      return { error: 'Forbidden', message: 'Unauthorized origin' };
+      return status(403, {
+        error: 'Forbidden',
+        message: 'Unauthorized origin',
+      });
     }
 
     if (
       config.originVerifySecret &&
       originSecret !== config.originVerifySecret
     ) {
-      set.status = 403;
-      return {
+      return status(403, {
         error: 'Forbidden',
         message: 'Invalid origin verification secret',
-      };
+      });
     }
 
     const apiKey = request.headers.get('x-api-key');
     const expectedApiKey = config.apiKey;
 
     if (!apiKey || apiKey !== expectedApiKey) {
-      set.status = 401;
-      return { error: 'Unauthorized', message: 'Invalid or missing API Key' };
+      return status(401, {
+        error: 'Unauthorized',
+        message: 'Invalid or missing API Key',
+      });
     }
   })
   .use(documentsApp)

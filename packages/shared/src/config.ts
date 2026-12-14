@@ -1,5 +1,5 @@
 import { t } from 'elysia';
-import { Value } from '@sinclair/typebox/value';
+import { Value } from 'typebox/value';
 
 /**
  * TypeBox Schema for Application Environment Variables
@@ -55,7 +55,7 @@ export function validateEnv(
 
   const schemaErrors = [...Value.Errors(EnvSchema, env)];
   for (const err of schemaErrors) {
-    const field = err.path.replace('/', '');
+    const field = err.instancePath.replace('/', '');
     errors.push(`[${field || 'env'}] ${err.message}`);
   }
 
