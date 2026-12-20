@@ -25,9 +25,11 @@ Parameters:
     Description: Number of Lambda requests in 1 minute to trigger the kill switch
   EhrApiKeyVal:
     Type: String
+    NoEcho: true
     Description: API Key for Hono authentication
   OmopHubApiKey:
     Type: String
+    NoEcho: true
     Description: OMOPHub API Key
   SageMakerModelDataUrl:
     Type: String
@@ -76,6 +78,7 @@ Resources:
             - '*'
       Environment:
         Variables:
+          PORT: "3000"
           EHR_TABLE_NAME: !Ref EhrTableName
           DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
           API_KEY: !Ref EhrApiKeyVal
@@ -149,7 +152,7 @@ Resources:
   EhrAnnotationQueue:
     Type: AWS::SQS::Queue
     Properties:
-      VisibilityTimeout: 180
+      VisibilityTimeout: 720
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt EhrAnnotationDLQ.Arn
         maxReceiveCount: 3
@@ -197,6 +200,8 @@ Resources:
 
   EhrTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Ref EhrTableName
       StreamSpecification:
@@ -266,6 +271,8 @@ Resources:
 
   DocumentsBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Ref DocumentsBucketName
       NotificationConfiguration:
@@ -276,6 +283,12 @@ Resources:
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
 
 
 
@@ -362,6 +375,8 @@ Resources:
 
   EhrAuditLogsBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Sub "${AWS::StackName}-audit-logs-${AWS::AccountId}"
       ObjectLockEnabled: true
@@ -376,6 +391,12 @@ Resources:
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
 
   EhrFirehoseRole:
     Type: AWS::IAM::Role
@@ -585,6 +606,41 @@ Resources:
           - packages/workers/src/omop-pipeline.ts
         External:
           - "@aws-sdk/*"
+
+  LogGroupEhrBackendFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrBackendFunction}"
+      RetentionInDays: 14
+
+  LogGroupEhrAnnotationWorkerFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrAnnotationWorkerFunction}"
+      RetentionInDays: 14
+
+  LogGroupEhrLambdaKillSwitchFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrLambdaKillSwitchFunction}"
+      RetentionInDays: 14
+
+  LogGroupEhrAuditStreamFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrAuditStreamFunction}"
+      RetentionInDays: 14
+
+  LogGroupEhrOmopPipelineFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrOmopPipelineFunction}"
+      RetentionInDays: 14
 
 Outputs:
   ApiEndpoint:

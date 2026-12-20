@@ -20,7 +20,6 @@
     "@aws-sdk/client-sagemaker-runtime": "^3.1189.0",
     "@aws-sdk/client-sqs": "^3.1189.0",
     "@aws-sdk/lib-dynamodb": "^3.1189.0",
-    "@syncploy/sdk": "^0.1.7",
     "dotenv": "^18.0.10",
     "electrodb": "^3.9.3",
     "elysia": "2.0.0-rc.9",
