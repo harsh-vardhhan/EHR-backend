@@ -58,6 +58,8 @@ jobs:
         run: npm install -g esbuild
 
       - name: SAM Build
+        env:
+          npm_config_legacy_peer_deps: "true"
         run: sam build --no-cached
 
       - name: Recover stack if in rollback failed
