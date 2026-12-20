@@ -1,30 +1,69 @@
+import { useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import { Button } from './ui/button';
-import { Lock, LogOut, UserCheck } from 'lucide-react';
-import styled from 'styled-components';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { ChevronDown, Lock, LogOut } from 'lucide-react';
+
+function getDisplayName(email: string): string {
+  const local = email.split('@')[0] || email;
+  return local.replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 export function ClinicianAuthBadge() {
   const { user, isAuthenticated, openAuthModal, logout } = useAuth();
+  const [open, setOpen] = useState(false);
 
   if (isAuthenticated && user) {
+    const initial = (user.email.trim()[0] || 'C').toUpperCase();
+    const displayName = getDisplayName(user.email);
+
     return (
-      <BadgeWrapper>
-        <ClinicianPill title={`Authenticated Clinician: ${user.email}`}>
-          <StatusDot />
-          <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
-          <ClinicianName>{user.email}</ClinicianName>
-        </ClinicianPill>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={logout}
-          className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground gap-1.5"
-          title="Sign out as clinician"
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="inline-flex h-8 items-center gap-2 rounded-full border border-border/70 bg-background pl-1 pr-2.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Account menu"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary ring-1 ring-primary/15">
+              {initial}
+            </span>
+            <span className="hidden max-w-[120px] truncate sm:inline">
+              {displayName}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </button>
+        </PopoverTrigger>
+
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          className="w-60 rounded-xl border-border/70 p-1.5 shadow-lg"
         >
-          <LogOut className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Sign Out</span>
-        </Button>
-      </BadgeWrapper>
+          <div className="px-2.5 py-2">
+            <p className="truncate text-sm font-medium text-foreground">
+              {displayName}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {user.email}
+            </p>
+          </div>
+
+          <div className="my-1 h-px bg-border/60" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              logout();
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign out</span>
+          </button>
+        </PopoverContent>
+      </Popover>
     );
   }
 
@@ -33,54 +72,10 @@ export function ClinicianAuthBadge() {
       variant="outline"
       size="sm"
       onClick={openAuthModal}
-      className="h-8 gap-1.5 text-xs font-semibold border-primary/40 text-primary hover:bg-primary/10 transition-colors"
+      className="h-8 gap-1.5 rounded-full border-primary/30 px-3 text-xs font-medium text-primary hover:bg-primary/10"
     >
       <Lock className="h-3.5 w-3.5" />
       <span>Sign in</span>
     </Button>
   );
 }
-
-// --- Styled Components ---
-
-const BadgeWrapper = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-`;
-
-const ClinicianPill = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: ${(props) =>
-    props.theme.colorBgBase === '#09090b'
-      ? 'rgba(16, 185, 129, 0.08)'
-      : 'rgba(16, 185, 129, 0.08)'};
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  border-radius: 9999px;
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 500;
-  color: ${(props) => props.theme.colorText};
-  max-width: 200px;
-
-  @media (min-width: 640px) {
-    max-width: 260px;
-  }
-`;
-
-const StatusDot = styled.span`
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: #10b981;
-  box-shadow: 0 0 6px #10b981;
-  flex-shrink: 0;
-`;
-
-const ClinicianName = styled.span`
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
