@@ -48,3 +48,35 @@ jobs:
         uses: astral-sh/ruff-action@v3
         with:
           src: "./ml"
+
+  docker-aot-smoke-test:
+    name: Docker AOT Build & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build AOT container image
+        run: docker build --platform linux/amd64 -t ehr-backend-aot:ci .
+
+      - name: Smoke-test compiled binary healthcheck
+        run: |
+          docker run -d --name ehr-aot-test -p 3000:3000 \
+            -e API_KEY=ci-smoke-test-key \
+            -e EHR_TABLE_NAME=ci-smoke-table \
+            -e DOCUMENTS_BUCKET_NAME=ci-smoke-bucket \
+            ehr-backend-aot:ci
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:3000/ >/dev/null; then
+              echo "AOT container responded OK on attempt $i"
+              curl -s http://localhost:3000/
+              echo ""
+              docker logs ehr-aot-test
+              docker rm -f ehr-aot-test
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "AOT container failed healthcheck!"
+          docker logs ehr-aot-test || true
+          docker rm -f ehr-aot-test || true
+          exit 1

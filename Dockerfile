@@ -1,5 +1,5 @@
-# --- Stage 1: Build & Bundle ---
-FROM oven/bun:1.4.2-alpine AS builder
+# --- Stage 1: Build & AOT Compile ---
+FROM oven/bun:1.5 AS builder
 WORKDIR /usr/src/app
 
 COPY package.json bun.lock ./
@@ -12,11 +12,15 @@ RUN bun install --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY packages/api ./packages/api
 WORKDIR /usr/src/app/packages/api
-RUN bun build ./src/main.ts --target=bun --outfile=dist/main.js
+RUN bun compile ./src/main.ts --outfile ./server
 
 # --- Stage 2: Minimal Runtime Image ---
-FROM oven/bun:1.4.2-alpine AS runner
+FROM debian:bookworm-slim AS runner
 WORKDIR /usr/src/app
+
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libstdc++6 libgcc-s1 \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd -r app && useradd -r -g app app
 
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.8.3 /lambda-adapter /opt/extensions/lambda-adapter
 
@@ -24,9 +28,8 @@ ENV PORT=3000
 ENV NODE_ENV=production
 EXPOSE 3000
 
-COPY --from=builder /usr/src/app/packages/api/dist/main.js ./packages/api/dist/main.js
+COPY --from=builder /usr/src/app/packages/api/server ./server
 
-USER bun
+USER app
 
-WORKDIR /usr/src/app/packages/api
-CMD [ "bun", "run", "dist/main.js" ]
+ENTRYPOINT [ "/usr/src/app/server" ]
