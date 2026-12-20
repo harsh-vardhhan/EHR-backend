@@ -258,6 +258,12 @@ jobs:
           echo "Imported $IMPORT_COUNT existing Lambda log group(s) into stack $STACK_NAME."
 
       - name: SAM Deploy
+        env:
+          DOCUMENTS_BUCKET_NAME: ${{ secrets.DOCUMENTS_BUCKET_NAME }}
+          EHR_TABLE_NAME: ${{ secrets.EHR_TABLE_NAME }}
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          EHR_API_KEY_VAL: ${{ secrets.VITE_API_KEY }}
+          OMOPHUB_API_KEY: ${{ secrets.OMOPHUB_API_KEY }}
         run: |
           sam deploy --no-confirm-changeset \
             --no-fail-on-empty-changeset \
@@ -266,10 +272,9 @@ jobs:
             --resolve-s3 \
             --resolve-image-repos \
             --parameter-overrides \
-              DocumentsBucketName=${{ secrets.DOCUMENTS_BUCKET_NAME }} \
-              EhrTableName=${{ secrets.EHR_TABLE_NAME }} \
-              NotificationEmail=${{ secrets.NOTIFICATION_EMAIL }} \
-              EhrApiKeyVal=${{ secrets.VITE_API_KEY }} \
-              OmopHubApiKey=${{ secrets.OMOPHUB_API_KEY }} \
-              SageMakerModelDataUrl=s3://${{ secrets.DOCUMENTS_BUCKET_NAME }}/models/gliner-relex/model-base-v1.0.tar.gz \
-              DdosRequestThreshold=15000
+              "DocumentsBucketName=${DOCUMENTS_BUCKET_NAME}" \
+              "EhrTableName=${EHR_TABLE_NAME}" \
+              "NotificationEmail=${NOTIFICATION_EMAIL}" \
+              "EhrApiKeyVal=${EHR_API_KEY_VAL}" \
+              "OmopHubApiKey=${OMOPHUB_API_KEY}" \
+              "SageMakerModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/gliner-relex/model-base-v1.0.tar.gz"
