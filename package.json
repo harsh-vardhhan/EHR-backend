@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
-    "@syncploy/sdk": "^0.1.7",
     "elysia": "2.0.0-rc.9",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
