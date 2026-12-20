@@ -47,21 +47,21 @@ Infrastructure is defined in [template.yaml](template.yaml) (AWS SAM) with `Dele
 graph TD
     %% Core Application Subgraph (Left Side)
     subgraph Core ["Clinical Ingestion & NLP Inferences"]
-        User((Clinician)) -->|API Request with API Key| LambdaURL(AWS Lambda Function URL)
-        LambdaURL -->|Elysia Router & Auth Middleware| LambdaAPI[AWS Lambda - API]
+        User((Clinician)) -->|API Key + Cognito JWT| LambdaURL(AWS Lambda Function URL)
+        Cognito([Amazon Cognito - User Pool]) -.->|Verify JWT / JWKS| LambdaAPI
+        LambdaURL -->|Elysia Router & Auth Middleware| LambdaAPI["AWS Lambda - API (Bun 1.5 AOT)"]
         LambdaAPI -->|Read/Write| DynamoDB[(Amazon DynamoDB)]
-        LambdaAPI -->|Read Scrubbed Notes| S3[(Amazon S3 - Medical Notes)]
-        LambdaAPI -->|Manual Trigger| SQS([AWS SQS - Annotation Queue])
+        LambdaAPI -->|Read Scrubbed Notes| S3["Amazon S3 - Documents (documents/ · scrubbed/ · omop/)"]
 
-        S3 -->|Emit Event| EB([Amazon EventBridge - Bus])
-        EB -->|Route Rule| SQS
-        SQS -->|Trigger| LambdaWorker[AWS Lambda - Mastra NLP Worker]
-        SQS -.->|Failures| DLQ([AWS SQS - Dead Letter Queue])
+        S3 -->|ObjectCreated: documents/| EB([Amazon EventBridge - Bus])
+        EB -->|Route Rule| SQS([AWS SQS - Annotation Queue])
+        SQS -->|Trigger| LambdaWorker["AWS Lambda - Mastra NLP Worker (Node 20)"]
+        SQS -.->|Failures maxReceive=3| DLQ([AWS SQS - Dead Letter Queue])
         
         LambdaWorker -->|1. Mask PII| Scrubber[PII Scrubber Service]
         Scrubber -.->|ML PII Detection| SageMaker
         LambdaWorker -->|2. Save Scrubbed Text| S3
-        LambdaWorker -->|"3. Clinical Inference (Scrubbed)"| SageMaker["Amazon SageMaker - Serverless (PyTorch)"]
+        LambdaWorker -->|"3. Clinical Inference (Scrubbed)"| SageMaker["Amazon SageMaker - Serverless (PyTorch, optional)"]
         SageMaker -->|4. Concept Grounding| OMOPHub{{OMOPHub - Vocabulary API}}
         LambdaWorker -->|5. Save Annotations| DynamoDB
     end
@@ -71,31 +71,30 @@ graph TD
         DynamoDBStream[DynamoDB Stream]
         
         %% Audit WORM Trail
-        LambdaAudit[AWS Lambda - Audit Stream]
+        LambdaAudit["AWS Lambda - Audit Stream (Node 20)"]
         FirehoseAudit[Kinesis Data Firehose - Audit]
         S3Audit[(Amazon S3 - Audit WORM)]
         
         %% OMOP CDM Data Lake
-        LambdaOmop[AWS Lambda - OMOP Pipeline]
+        LambdaOmop["AWS Lambda - OMOP Pipeline (Node 20)"]
         FirehoseOmop[Kinesis Data Firehose - OMOP]
-        S3Omop[(Amazon S3 - OMOP Data Lake)]
         
         DynamoDB -->|Detect Writes| DynamoDBStream
         
-        DynamoDBStream -->|Trigger| LambdaAudit
+        DynamoDBStream -.->|If EnableStreamingPipelines| LambdaAudit
         LambdaAudit -->|Stream Log Event| FirehoseAudit
         FirehoseAudit -->|Compressed NDJSON Batch| S3Audit
         
-        DynamoDBStream -->|Trigger| LambdaOmop
+        DynamoDBStream -.->|If EnableStreamingPipelines| LambdaOmop
         LambdaOmop -->|Stream OMOP CDM Record| FirehoseOmop
-        FirehoseOmop -->|Compressed NDJSON Batch| S3Omop
+        FirehoseOmop -->|GZIP NDJSON to omop/| S3
     end
 
     %% DDoS/DoW Circuit Breaker Subgraph (Right Side)
     subgraph DDoS ["DDoS & DoW Circuit Breaker"]
         CWAlarm{CloudWatch Traffic Alarm}
         SNS[SNS Topic]
-        LambdaKillSwitch[AWS Lambda - Kill Switch]
+        LambdaKillSwitch["AWS Lambda - Kill Switch (Node 20)"]
         
         CWAlarm -->|Trigger if >2000 req/1m| SNS
         SNS -->|Invoke| LambdaKillSwitch
@@ -132,8 +131,8 @@ graph TD
     %% Apply Classes
     class LambdaURL,LambdaAPI,LambdaWorker,LambdaKillSwitch,LambdaAudit,LambdaOmop,SageMaker compute;
     class DynamoDB,DynamoDBStream database;
-    class S3,S3Audit,S3Omop storage;
-    class SQS,DLQ,EB,SNS,FirehoseAudit,FirehoseOmop integration;
+    class S3,S3Audit storage;
+    class SQS,DLQ,EB,SNS,FirehoseAudit,FirehoseOmop,Cognito integration;
     class CWAlarm monitor;
     class User userNode;
     class OMOPHub external;
