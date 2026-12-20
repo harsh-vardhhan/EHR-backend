@@ -73,6 +73,15 @@
 			"Resource": "*"
 		},
 		{
+			"Sid": "AllowBillingReadOnly",
+			"Effect": "Allow",
+			"Action": [
+				"ce:GetCostAndUsage",
+				"ce:GetCostForecast"
+			],
+			"Resource": "*"
+		},
+		{
 			"Sid": "StrictDenyInfraWriteAndDestruction",
 			"Effect": "Deny",
 			"Action": [
