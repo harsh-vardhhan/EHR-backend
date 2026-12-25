@@ -71,7 +71,10 @@ async function seed() {
     return;
   }
 
-  const notesPath = path.join(__dirname, 'notes.json');
+  const notesPath = path.resolve(
+    __dirname,
+    '../../../shared/src/constants/notes.json',
+  );
   const notesData = fs.readFileSync(notesPath, 'utf8');
   const notes = JSON.parse(notesData);
 

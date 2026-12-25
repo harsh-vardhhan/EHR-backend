@@ -21,9 +21,9 @@ def test_notes_pytorch():
         os.path.dirname(__file__),
         "..",
         "packages",
-        "api",
+        "shared",
         "src",
-        "scripts",
+        "constants",
         "notes.json",
     )
     print(f"Reading clinical notes from {notes_path}...")
