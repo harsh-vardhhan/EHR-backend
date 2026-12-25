@@ -40,9 +40,9 @@ def main():
         os.path.dirname(__file__),
         "..",
         "packages",
-        "api",
+        "shared",
         "src",
-        "scripts",
+        "constants",
         "notes.json",
     )
     with open(notes_path) as f:

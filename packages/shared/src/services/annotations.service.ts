@@ -1,12 +1,28 @@
-import { createHash } from 'crypto';
 import { MEDICAL_ENTITIES, type MedicalEntityLabel } from '../constants/labels';
 import { AnnotationEntity } from '../database/annotations.entity';
 import { DocumentEntity } from '../database/documents.entity';
 import type { Annotation, Relationship, AuditLog } from '../database/schemas';
+import {
+  cleanAnnotationUpdates,
+  filterUniqueAnnotations,
+  generateDeterministicUuid,
+  isConditionalDuplicateError,
+  mapAnnotationItem,
+  resolveAnnotationAuditAction,
+} from './annotations.helpers';
 import { auditService, type AuditService } from './audit.service';
-import { relationshipsService, type RelationshipsService } from './relationships.service';
+import {
+  relationshipsService,
+  type RelationshipsService,
+} from './relationships.service';
 
 export type { Annotation, Relationship, AuditLog };
+
+const ASSERTIONS: ReadonlyArray<'positive' | 'negated' | 'possible'> = [
+  'positive',
+  'negated',
+  'possible',
+];
 
 export class AnnotationsService {
   private audit: AuditService;
@@ -22,8 +38,6 @@ export class AnnotationsService {
 
   /**
    * Generates a 100% deterministic UUID v5-compatible string derived from the entity span.
-   * Ensures native DynamoDB uniqueness on (documentId, startOffset, endOffset, label)
-   * with zero race conditions and zero extra read query overhead.
    */
   public generateDeterministicUuid(
     documentId: string,
@@ -31,14 +45,7 @@ export class AnnotationsService {
     endOffset: number,
     label: string,
   ): string {
-    const input = `${documentId}:${startOffset}:${endOffset}:${label}`;
-    const hash = createHash('sha256').update(input).digest('hex');
-    const timeLow = hash.substring(0, 8);
-    const timeMid = hash.substring(8, 12);
-    const timeHiAndVersion = '5' + hash.substring(13, 16);
-    const clockSeq = '8' + hash.substring(17, 20);
-    const node = hash.substring(20, 32);
-    return `${timeLow}-${timeMid}-${timeHiAndVersion}-${clockSeq}-${node}`;
+    return generateDeterministicUuid(documentId, startOffset, endOffset, label);
   }
 
   async getAnnotationsByDocument(documentId: string): Promise<Annotation[]> {
@@ -52,13 +59,11 @@ export class AnnotationsService {
   async createAnnotation(
     data: Omit<Annotation, 'annotationId' | 'createdAt' | 'id'>,
   ): Promise<Annotation> {
-    // Check if document exists in the single table
     const docRes = await DocumentEntity.get({ id: data.documentId }).go();
     if (!docRes.data) {
       throw new Error(`Document with id ${data.documentId} not found`);
     }
 
-    // Check for duplicate tuple (handles both legacy random-ID and new deterministic-ID records)
     const existingAnnotations = await this.getAnnotationsByDocument(
       data.documentId,
     );
@@ -75,7 +80,6 @@ export class AnnotationsService {
       );
     }
 
-    // Deterministic UUID based on documentId, span offsets, and label
     const annotationId = this.generateDeterministicUuid(
       data.documentId,
       data.startOffset,
@@ -83,21 +87,16 @@ export class AnnotationsService {
       data.label,
     );
 
-    const entityPayload = { ...data };
     const newAnnotation = {
-      ...entityPayload,
+      ...data,
       annotationId,
       createdAt: new Date().toISOString(),
     };
 
     try {
       await AnnotationEntity.create(newAnnotation).go();
-    } catch (error: any) {
-      const errorMsg = error?.message || String(error);
-      if (
-        errorMsg.includes('already exists') ||
-        errorMsg.includes('ConditionalCheckFailedException')
-      ) {
+    } catch (error: unknown) {
+      if (isConditionalDuplicateError(error)) {
         throw new Error(
           `An annotation for label "${data.label}" at offsets [${data.startOffset}-${data.endOffset}] already exists for document ${data.documentId}`,
         );
@@ -135,54 +134,16 @@ export class AnnotationsService {
     }
 
     const existingAnnotations = await this.getAnnotationsByDocument(documentId);
-    const existingIds = new Set(
-      existingAnnotations.map((ann) => ann.annotationId),
+    const uniqueAnnotations = filterUniqueAnnotations(
+      documentId,
+      existingAnnotations,
+      annotationsData,
+      new Date().toISOString(),
     );
-    const existingTupleKeys = new Set(
-      existingAnnotations.map(
-        (ann) => `${ann.startOffset}:${ann.endOffset}:${ann.label}`,
-      ),
-    );
-
-    const timestamp = new Date().toISOString();
-    const seenUuids = new Set<string>();
-    const seenTupleKeys = new Set<string>();
-
-    const uniqueAnnotations = annotationsData
-      .map((data) => {
-        const annotationId = this.generateDeterministicUuid(
-          documentId,
-          data.startOffset,
-          data.endOffset,
-          data.label,
-        );
-        return {
-          ...data,
-          documentId,
-          annotationId,
-          createdAt: timestamp,
-        };
-      })
-      .filter((ann) => {
-        const tupleKey = `${ann.startOffset}:${ann.endOffset}:${ann.label}`;
-        if (
-          seenUuids.has(ann.annotationId) ||
-          existingIds.has(ann.annotationId) ||
-          seenTupleKeys.has(tupleKey) ||
-          existingTupleKeys.has(tupleKey)
-        ) {
-          return false;
-        }
-        seenUuids.add(ann.annotationId);
-        seenTupleKeys.add(tupleKey);
-        return true;
-      });
 
     if (uniqueAnnotations.length === 0) return [];
 
     const createdAnnotations: Annotation[] = [];
-    const unexpectedErrors: Error[] = [];
-
     const results = await Promise.allSettled(
       uniqueAnnotations.map(async (item) => {
         try {
@@ -195,13 +156,8 @@ export class AnnotationsService {
             assertion: item.assertion,
             id: item.annotationId,
           });
-        } catch (error: any) {
-          const errorMsg = error?.message || String(error);
-          if (
-            errorMsg.includes('already exists') ||
-            errorMsg.includes('ConditionalCheckFailedException')
-          ) {
-            // Already exists in DB (e.g. human annotation created), safely skip overwriting
+        } catch (error: unknown) {
+          if (isConditionalDuplicateError(error)) {
             return;
           }
           throw error;
@@ -209,12 +165,9 @@ export class AnnotationsService {
       }),
     );
 
-    // Collect unexpected failures (non-duplicate errors)
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        unexpectedErrors.push(result.reason);
-      }
-    }
+    const unexpectedErrors = results
+      .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+      .map((r) => r.reason);
 
     if (createdAnnotations.length > 0) {
       await this.audit.createAuditLog(
@@ -224,7 +177,6 @@ export class AnnotationsService {
       );
     }
 
-    // Re-throw after auditing so persisted annotations are never left unaudited
     if (unexpectedErrors.length > 0) {
       throw unexpectedErrors[0];
     }
@@ -237,7 +189,6 @@ export class AnnotationsService {
     updates: Partial<Annotation>,
     clinician?: { sub?: string; email?: string; username?: string },
   ): Promise<Annotation> {
-    // 1. Query the GSI to find the documentId for this annotationId
     const findResponse = await AnnotationEntity.query
       .bySk({ annotationId })
       .go();
@@ -248,7 +199,6 @@ export class AnnotationsService {
     }
     const documentId = item.documentId;
 
-    // Disallow modifying tuple fields (startOffset, endOffset, label) that define deterministic identity
     if (
       (updates.startOffset !== undefined &&
         updates.startOffset !== item.startOffset) ||
@@ -261,24 +211,9 @@ export class AnnotationsService {
       );
     }
 
-    // Remove keys that cannot be modified (like keys used in PK/SK)
-    const cleanedUpdates: Record<string, string | number | undefined> = {};
-    for (const [key, value] of Object.entries(updates)) {
-      if (
-        key !== 'annotationId' &&
-        key !== 'documentId' &&
-        key !== 'id' &&
-        value !== undefined
-      ) {
-        cleanedUpdates[key] = value;
-      }
-    }
-
+    const cleanedUpdates = cleanAnnotationUpdates(updates);
     if (Object.keys(cleanedUpdates).length === 0) {
-      return {
-        ...item,
-        id: item.annotationId,
-      };
+      return { ...item, id: item.annotationId };
     }
 
     try {
@@ -293,33 +228,22 @@ export class AnnotationsService {
         throw new Error(`Annotation with id ${annotationId} not found`);
       }
 
-      const clinicianInfo =
-        clinician?.email || clinician?.username || clinician?.sub
-          ? ` (${clinician.email || clinician.username || clinician.sub})`
-          : '';
-      let actionType = 'ANNOTATION_UPDATED';
-      let desc = `Clinician${clinicianInfo} updated annotation "${response.data.text}"`;
-      if (updates.status === 'accepted') {
-        actionType = 'ANNOTATION_ACCEPTED';
-        desc = `Clinician${clinicianInfo} approved suggested ${response.data.label}: "${response.data.text}"`;
-      } else if (updates.status === 'rejected') {
-        actionType = 'ANNOTATION_REJECTED';
-        desc = `Clinician${clinicianInfo} declined suggested ${response.data.label}: "${response.data.text}"`;
+      if (updates.status === 'rejected') {
         await this.relationships.deleteRelationshipsByAnnotation(
           documentId,
           annotationId,
         );
-      } else if (updates.status === 'corrected') {
-        actionType = 'ANNOTATION_CORRECTED';
-        desc = `Clinician${clinicianInfo} corrected suggested ${response.data.label}: "${response.data.text}"`;
       }
 
-      await this.audit.createAuditLog(documentId, actionType, desc);
+      const { actionType, description } = resolveAnnotationAuditAction(
+        updates.status,
+        response.data.label,
+        response.data.text,
+        clinician,
+      );
+      await this.audit.createAuditLog(documentId, actionType, description);
 
-      return {
-        ...response.data,
-        id: response.data.annotationId,
-      };
+      return { ...response.data, id: response.data.annotationId };
     } catch (error) {
       console.error('Error updating annotation', error);
       throw new Error(`Annotation with id ${annotationId} not found`);
@@ -331,94 +255,46 @@ export class AnnotationsService {
     label?: MedicalEntityLabel;
     conceptCode?: string;
   }): Promise<Annotation[]> {
-    const mapItems = (items: Array<Record<string, unknown>>): Annotation[] =>
-      items.map(
-        (item) =>
-          ({
-            ...item,
-            id: (item.annotationId || item.id) as string,
-          }) as Annotation,
-      );
+    const runPartitionQuery = async (
+      params: Parameters<typeof AnnotationEntity.query.byAssertionLabel>[0],
+    ) => {
+      const q = AnnotationEntity.query.byAssertionLabel(params);
+      if (filters.conceptCode) {
+        q.where(({ conceptCode }, { eq }) =>
+          eq(conceptCode, filters.conceptCode!),
+        );
+      }
+      const res = await q.go();
+      return res.data || [];
+    };
 
     try {
       if (filters.assertion && filters.label) {
-        const query = AnnotationEntity.query.byAssertionLabel({
+        const data = await runPartitionQuery({
           assertion: filters.assertion,
           label: filters.label,
         });
-        if (filters.conceptCode) {
-          query.where(({ conceptCode }, { eq }) =>
-            eq(conceptCode, filters.conceptCode!),
-          );
-        }
-        const res = await query.go();
-        return mapItems(res.data || []);
+        return data.map(mapAnnotationItem);
       }
 
-      // If only assertion is provided, query across all labels in parallel
       if (filters.assertion) {
-        const labels = Object.values(MEDICAL_ENTITIES);
         const results = await Promise.all(
-          labels.map(async (label) => {
-            const q = AnnotationEntity.query.byAssertionLabel({
-              assertion: filters.assertion!,
-              label,
-            });
-            if (filters.conceptCode) {
-              q.where(({ conceptCode }, { eq }) =>
-                eq(conceptCode, filters.conceptCode!),
-              );
-            }
-            const res = await q.go();
-            return res.data || [];
-          }),
+          Object.values(MEDICAL_ENTITIES).map((label) =>
+            runPartitionQuery({ assertion: filters.assertion!, label }),
+          ),
         );
-        return mapItems(results.flat());
+        return results.flat().map(mapAnnotationItem);
       }
 
-      // If assertion is not provided but label is, query across all assertion partitions in parallel
-      if (filters.label) {
-        const assertions: Array<'positive' | 'negated' | 'possible'> = [
-          'positive',
-          'negated',
-          'possible',
-        ];
+      if (filters.label || filters.conceptCode) {
         const results = await Promise.all(
-          assertions.map(async (assertion) => {
-            const q = AnnotationEntity.query.byAssertionLabel({
-              assertion,
-              label: filters.label,
-            });
-            if (filters.conceptCode) {
-              q.where(({ conceptCode }, { eq }) =>
-                eq(conceptCode, filters.conceptCode!),
-              );
-            }
-            const res = await q.go();
-            return res.data || [];
-          }),
+          ASSERTIONS.map((assertion) =>
+            runPartitionQuery(
+              filters.label ? { assertion, label: filters.label } : { assertion },
+            ),
+          ),
         );
-        return mapItems(results.flat());
-      }
-
-      // If only conceptCode is provided, query across all assertion partitions in parallel
-      if (filters.conceptCode) {
-        const assertions: Array<'positive' | 'negated' | 'possible'> = [
-          'positive',
-          'negated',
-          'possible',
-        ];
-        const results = await Promise.all(
-          assertions.map(async (assertion) => {
-            const q = AnnotationEntity.query.byAssertionLabel({ assertion });
-            q.where(({ conceptCode }, { eq }) =>
-              eq(conceptCode, filters.conceptCode!),
-            );
-            const res = await q.go();
-            return res.data || [];
-          }),
-        );
-        return mapItems(results.flat());
+        return results.flat().map(mapAnnotationItem);
       }
 
       return [];
@@ -439,13 +315,11 @@ export class AnnotationsService {
     }
     const documentId = item.documentId;
 
-    // Delete cascading relationships first via RelationshipsService
-    await this.relationships.deleteRelationshipsByAnnotation(documentId, annotationId);
-
-    // Delete the annotation
+    await this.relationships.deleteRelationshipsByAnnotation(
+      documentId,
+      annotationId,
+    );
     await AnnotationEntity.delete({ documentId, annotationId }).go();
-
-    // Log audit trail via AuditService
     await this.audit.createAuditLog(
       documentId,
       'ANNOTATION_DELETED',
@@ -497,7 +371,10 @@ export class AnnotationsService {
     documentId: string,
     annotationId: string,
   ): Promise<number> {
-    return this.relationships.deleteRelationshipsByAnnotation(documentId, annotationId);
+    return this.relationships.deleteRelationshipsByAnnotation(
+      documentId,
+      annotationId,
+    );
   }
 }
 
