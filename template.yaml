@@ -26,7 +26,7 @@ Parameters:
   EhrApiKeyVal:
     Type: String
     NoEcho: true
-    Description: API Key for Hono authentication
+    Description: API Key for backend authentication
   OmopHubApiKey:
     Type: String
     NoEcho: true
