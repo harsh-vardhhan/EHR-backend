@@ -19,7 +19,8 @@
     "test": "bun --filter \"*\" test",
     "cleanup": "bun --filter api cleanup",
     "seed": "bun --filter api seed",
-    "test:local-worker": "bun --filter workers test:local-worker"
+    "test:local-worker": "bun --filter workers test:local-worker",
+    "docs:diagram": "bun run scripts/generate-architecture-diagram.ts"
   },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
