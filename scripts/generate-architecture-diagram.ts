@@ -133,7 +133,7 @@ interface LegendItem {
 
 const GROUPS: GroupDef[] = [
   {
-    title: 'Clinical Ingestion & NLP Pipeline (Top → Bottom)',
+    title: 'Clinical Ingestion & NLP Pipeline',
     x: 24,
     y: 82,
     w: 796,
@@ -141,7 +141,7 @@ const GROUPS: GroupDef[] = [
     fill: '#F8FAFC',
     stroke: '#CBD5E1',
     badgeFill: '#E2E8F0',
-    badgeWidth: 356,
+    badgeWidth: 248,
     textColor: '#1E293B',
   },
   {
