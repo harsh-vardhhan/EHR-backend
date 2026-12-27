@@ -30,7 +30,9 @@
 				"sagemaker:InvokeEndpoint"
 			],
 			"Resource": [
-				"arn:aws:sagemaker:ap-south-1:<AWS_ACCOUNT_ID>:endpoint/gliner-relex-endpoint"
+				"arn:aws:sagemaker:ap-south-1:<AWS_ACCOUNT_ID>:endpoint/gliner-relex-endpoint",
+				"arn:aws:sagemaker:ap-south-1:<AWS_ACCOUNT_ID>:endpoint/gliner-biomed-ner-endpoint",
+				"arn:aws:sagemaker:ap-south-1:<AWS_ACCOUNT_ID>:endpoint/clinical-postprocess-endpoint"
 			]
 		},
 		{

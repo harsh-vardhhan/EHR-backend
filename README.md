@@ -37,7 +37,7 @@ graph TD
     class OMOP ext;
 ```
 
-- **HIPAA & Privacy:** Raw notes stay encrypted in S3 (`documents/`); the Step Functions `ScrubPii` Lambda reads raw text from S3, masks PII (names, dates, phone, SSN, MRN, addresses via regex + ML NER), writes de-identified text to `scrubbed/`, and enforces a 100 KiB inline state limit before passing scrubbed text to SageMaker.
+- **HIPAA & Privacy:** Raw notes stay encrypted in S3 (`documents/`); the Step Functions `ScrubPii` Lambda reads raw text from S3, masks PII (names, dates, phone, SSN, MRN, addresses via regex + ML NER), writes de-identified text to `scrubbed/`, and enforces a 32 KiB inline state limit before passing scrubbed text to SageMaker.
 
 ## AWS Architecture
 
@@ -98,7 +98,7 @@ sequenceDiagram
 | **Billing Gateway** | Direct Lambda Function URL (no API Gateway per-request fees). |
 | **Circuit Breaker** | CloudWatch Alarm (`>2000 req/1m`) → `EhrKillSwitchTopic` → Kill-Switch Lambda sets API reserved concurrency to `0`. |
 | **Concurrency & Orchestration** | `ReservedConcurrentExecutions: 2` (API), AWS Step Functions Standard (`Ingest → ScrubPii → Biomed NER → ReLex → Postprocess → Save`), `MaxConcurrency: 1` per SageMaker endpoint, `Catch` → `EhrAnnotationDLQ` (14d retention) + dedicated `EhrDlqAlertTopic` alarm. |
-| **Loop & Size Guards** | EventBridge matches `wildcard: "documents/*.txt"` only (so `scrubbed/*.txt` never re-triggers); `Ingest` passes S3 refs only and `ScrubPii` caps inline state text at 100 KiB. |
+| **Loop & Size Guards** | EventBridge matches `wildcard: "documents/*.txt"` only (so `scrubbed/*.txt` never re-triggers); `Ingest` passes S3 refs only and `ScrubPii` caps inline state text at 32 KiB. |
 | **Least-Privilege IAM** | `developer-policy.json` restricts dev access to data-plane ops and read-only logs. |
 
 > **Recovery:** after a kill-switch trip, restore the API Lambda's reserved concurrency via AWS Console/CLI or redeploy `template.yaml`.

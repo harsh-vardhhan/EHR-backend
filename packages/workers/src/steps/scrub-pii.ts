@@ -2,9 +2,9 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3
 import { config } from 'shared';
 import { PiiScrubberService, type PiiDetection } from '../workflows/pii-scrubber.service';
 
-// Leave ample headroom below Step Functions' 256 KiB state payload limit for
-// downstream NER / ReLex / Postprocess JSON outputs.
-const MAX_STATE_TEXT_BYTES = 100 * 1024;
+// Keep 4x copies of scrubbedText well below Step Functions' 256 KiB state
+// payload limit (scrub + nerInput + relexInput + postprocessInput).
+const MAX_STATE_TEXT_BYTES = 32 * 1024;
 
 export interface ScrubPiiInput {
   documentId: string;
