@@ -279,6 +279,7 @@ def main():
     print("🧠 Loading SapBERT Semantic Model...")
     sapbert_path = os.path.join(os.path.dirname(__file__), "model", "sapbert")
     sapbert_tokenizer = AutoTokenizer.from_pretrained(sapbert_path)
+    assert sapbert_tokenizer is not None
     sapbert_model = AutoModel.from_pretrained(sapbert_path)
     sapbert_model.eval()
 
@@ -373,13 +374,14 @@ def main():
 
     resolved_count = 0
     for r in results:
-        orig = r["original"]
-        lbl = r["label"]
-        cand_name = r["selected"] if r["selected"] else "N/A"
-        score = f"{r['score']:.3f}"
+        orig = str(r["original"])
+        lbl = str(r["label"])
+        cand_name = str(r["selected"]) if r["selected"] else "N/A"
+        score_val = float(r["score"]) if r["score"] is not None else 0.0
+        score = f"{score_val:.3f}"
 
         # We classify as high-confidence resolved if similarity score >= 0.70
-        if r["score"] >= 0.70:
+        if score_val >= 0.70:
             resolved_count += 1
 
         orig_trunc = orig[:43] + "..." if len(orig) > 43 else orig

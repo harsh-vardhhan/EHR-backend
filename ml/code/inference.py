@@ -65,7 +65,8 @@ def model_fn(model_dir, context=None):
             standard_model = AutoModelForSequenceClassification.from_pretrained(
                 "bvanaken/clinical-assertion-negation-bert"
             )
-        assertion_model = torch.quantization.quantize_dynamic(
+        # Stay on torch.quantization for SageMaker PyTorch 2.3 compatibility
+        assertion_model = torch.quantization.quantize_dynamic(  # ty: ignore[deprecated]
             standard_model, {torch.nn.Linear}, dtype=torch.qint8
         )
         del standard_model
@@ -223,8 +224,8 @@ def predict_fn(data, model_dict):
     negation_prefixes = ["denies ", "no ", "without ", "negative for ", "ruled out "]
 
     for ent in entities_res:
-        start = ent["start"]
-        end = ent["end"]
+        start = int(ent["start"])
+        end = int(ent["end"])
         label = ent["label"]
         text_val = ent["text"]
         confidence = float(ent.get("score", ent.get("confidence", 1.0)))
