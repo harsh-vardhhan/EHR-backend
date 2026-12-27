@@ -130,15 +130,15 @@ interface LegendItem {
 
 const GROUPS: GroupDef[] = [
   {
-    title: 'Clinical Ingestion & NLP Inferences',
+    title: 'Clinical Ingestion & NLP Pipeline (Top → Bottom)',
     x: 24,
     y: 82,
     w: 796,
-    h: 742,
+    h: 856,
     fill: '#F8FAFC',
     stroke: '#CBD5E1',
     badgeFill: '#E2E8F0',
-    badgeWidth: 290,
+    badgeWidth: 356,
     textColor: '#1E293B',
   },
   {
@@ -146,7 +146,7 @@ const GROUPS: GroupDef[] = [
     x: 844,
     y: 82,
     w: 320,
-    h: 742,
+    h: 856,
     fill: '#F0FDF4',
     fillOpacity: 0.65,
     stroke: '#86EFAC',
@@ -159,7 +159,7 @@ const GROUPS: GroupDef[] = [
     x: 1188,
     y: 82,
     w: 228,
-    h: 742,
+    h: 856,
     fill: '#FEF2F2',
     fillOpacity: 0.7,
     stroke: '#FCA5A5',
@@ -170,131 +170,155 @@ const GROUPS: GroupDef[] = [
 ];
 
 const NODES: NodeDef[] = [
-  { icon: 'icon-user', x: 96, y: 186, title: 'Clinician', lines: ['Browser / Reviewer'] },
-  { icon: 'icon-cognito', x: 96, y: 340, title: 'Amazon Cognito', lines: ['User Pool (JWT)'] },
-  { icon: 'icon-function-url', x: 290, y: 186, title: 'Function URL', lines: ['HTTPS Ingress'] },
-  { icon: 'icon-lambda', x: 290, y: 340, title: 'AWS Lambda — API', lines: ['Elysia · Bun 1.5 AOT'] },
-  { icon: 'icon-s3', x: 545, y: 230, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/'] },
-  { icon: 'icon-dynamodb', x: 545, y: 426, title: 'Amazon DynamoDB', lines: ['Single-Table (ElectroDB)'] },
-  { icon: 'icon-eventbridge', x: 725, y: 230, title: 'EventBridge', lines: ['Event Bus Rule'] },
-  { icon: 'icon-sqs', x: 725, y: 386, title: 'Amazon SQS', lines: ['Annotation Queue'] },
-  { icon: 'icon-sqs', x: 725, y: 545, title: 'SQS — DLQ', lines: ['Dead Letter Queue'] },
-  { icon: 'icon-lambda', x: 545, y: 586, title: 'Mastra NLP Worker', lines: ['AWS Lambda · Node 20'] },
-  { icon: 'icon-scrubber', x: 315, y: 586, title: 'PII Scrubber', lines: ['De-identification'] },
-  { icon: 'icon-sagemaker', x: 315, y: 725, title: 'Amazon SageMaker', lines: ['Serverless · PyTorch (opt.)'] },
-  { icon: 'icon-omop', x: 545, y: 725, title: 'OMOPHub', lines: ['Vocabulary API'] },
+  // Row 1: Entry
+  { icon: 'icon-user', x: 315, y: 174, title: 'Clinician', lines: ['Browser / Reviewer'] },
+  { icon: 'icon-function-url', x: 525, y: 174, title: 'Function URL', lines: ['HTTPS Ingress'] },
+  // Row 2: Auth + API
+  { icon: 'icon-cognito', x: 315, y: 314, title: 'Amazon Cognito', lines: ['User Pool (JWT)'] },
+  { icon: 'icon-lambda', x: 525, y: 314, title: 'AWS Lambda — API', lines: ['Elysia · Bun 1.5 AOT'] },
+  // Row 3: Storage & Event Trigger
+  { icon: 'icon-dynamodb', x: 200, y: 472, title: 'Amazon DynamoDB', lines: ['Single-Table (ElectroDB)'] },
+  { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/'] },
+  { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['Event Bus Rule'] },
+  { icon: 'icon-sqs', x: 725, y: 472, title: 'Amazon SQS', lines: ['Annotation Queue'] },
+  // Row 4: Async Processing
+  { icon: 'icon-scrubber', x: 200, y: 650, title: 'PII Scrubber', lines: ['De-identification'] },
+  { icon: 'icon-lambda', x: 470, y: 650, title: 'Mastra NLP Worker', lines: ['AWS Lambda · Node 20'] },
+  { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['Dead Letter Queue'] },
+  // Row 5: ML Inference & Ontology Grounding
+  { icon: 'icon-sagemaker', x: 315, y: 816, title: 'Amazon SageMaker', lines: ['Serverless · PyTorch (opt.)'] },
+  { icon: 'icon-omop', x: 565, y: 816, title: 'OMOPHub', lines: ['Vocabulary API'] },
+
+  // Middle column: Compliance & OMOP Streaming (top -> bottom)
   { icon: 'icon-streams', x: 1004, y: 210, title: 'DynamoDB Streams', lines: ['NEW_IMAGE CDC'] },
   { icon: 'icon-lambda', x: 925, y: 390, title: 'Audit Stream', lines: ['Lambda · Node 20'] },
   { icon: 'icon-lambda', x: 1083, y: 390, title: 'OMOP Pipeline', lines: ['Lambda · Node 20'] },
-  { icon: 'icon-firehose', x: 925, y: 555, title: 'Data Firehose', lines: ['Audit Stream'] },
-  { icon: 'icon-firehose', x: 1083, y: 555, title: 'Data Firehose', lines: ['OMOP Data Lake'] },
-  { icon: 'icon-s3-worm', x: 925, y: 720, title: 'S3 Audit WORM', lines: ['Object Lock · COMPLIANCE'] },
-  { icon: 'icon-cloudwatch', x: 1302, y: 240, title: 'CloudWatch Alarm', lines: ['Traffic Threshold'] },
-  { icon: 'icon-sns', x: 1302, y: 430, title: 'Amazon SNS', lines: ['Kill Switch Topic'] },
-  { icon: 'icon-lambda', x: 1302, y: 620, title: 'Kill Switch', lines: ['Lambda · Node 20'] },
+  { icon: 'icon-firehose', x: 925, y: 585, title: 'Data Firehose', lines: ['Audit Stream'] },
+  { icon: 'icon-firehose', x: 1083, y: 585, title: 'Data Firehose', lines: ['OMOP Data Lake'] },
+  { icon: 'icon-s3-worm', x: 925, y: 785, title: 'S3 Audit WORM', lines: ['Object Lock · COMPLIANCE'] },
+
+  // Right column: DDoS & DoW Circuit Breaker (top -> bottom)
+  { icon: 'icon-cloudwatch', x: 1302, y: 250, title: 'CloudWatch Alarm', lines: ['Traffic Threshold'] },
+  { icon: 'icon-sns', x: 1302, y: 465, title: 'Amazon SNS', lines: ['Kill Switch Topic'] },
+  { icon: 'icon-lambda', x: 1302, y: 680, title: 'Kill Switch', lines: ['Lambda · Node 20'] },
 ];
 
 const EDGES: EdgeDef[] = [
+  // Row 1 -> Row 2 (Entry -> API)
   {
-    d: 'M 128 186 L 255 186',
+    d: 'M 347 174 L 490 174',
     stroke: '#475569',
     marker: 'arrow',
-    label: { text: 'API Key + JWT', x: 143, y: 164, w: 96, stroke: '#CBD5E1', color: '#334155' },
+    label: { text: 'API Key + JWT', x: 371, y: 152, w: 96, stroke: '#CBD5E1', color: '#334155' },
   },
   {
-    d: 'M 290 252 L 290 305',
+    d: 'M 525 239 L 525 279',
     stroke: '#ED7100',
     marker: 'arrow-orange',
     width: 2.2,
-    label: { text: 'Elysia Router', x: 242, y: 266, w: 96, stroke: '#FED7AA', color: '#9A3412' },
+    label: { text: 'Elysia Router', x: 477, y: 251, w: 96, stroke: '#FED7AA', color: '#9A3412' },
   },
   {
-    d: 'M 128 340 L 255 340',
+    d: 'M 347 314 L 490 314',
     stroke: '#DD344C',
     marker: 'arrow-red',
     dashed: '5 4',
-    label: { text: 'Verify JWT/JWKS', x: 142, y: 318, w: 98, stroke: '#FECDD3', color: '#9F1239' },
+    label: { text: 'Verify JWT/JWKS', x: 370, y: 292, w: 98, stroke: '#FECDD3', color: '#9F1239' },
   },
+
+  // Row 2 -> Row 3 (API -> DynamoDB / S3)
   {
-    d: 'M 322 325 L 395 325 L 395 230 L 510 230',
-    stroke: '#3F8624',
-    marker: 'arrow-green',
-    label: { text: 'Read scrubbed/', x: 350, y: 264, w: 90, stroke: '#D9F99D', color: '#3F6212' },
-  },
-  {
-    d: 'M 322 355 L 395 355 L 395 426 L 510 426',
+    d: 'M 505 379 L 505 402 L 200 402 L 200 437',
     stroke: '#475569',
     marker: 'arrow',
-    label: { text: 'Read / Write', x: 355, y: 388, w: 80, stroke: '#CBD5E1', color: '#334155' },
+    label: { text: 'Read / Write', x: 258, y: 393, w: 82, stroke: '#CBD5E1', color: '#334155' },
   },
   {
-    d: 'M 577 230 L 690 230',
+    d: 'M 525 379 L 525 418 L 390 418 L 390 437',
     stroke: '#3F8624',
     marker: 'arrow-green',
-    label: { text: 'ObjectCreated', x: 593, y: 208, w: 84, stroke: '#D9F99D', color: '#3F6212' },
+    label: { text: 'Read scrubbed/', x: 396, y: 409, w: 90, stroke: '#D9F99D', color: '#3F6212' },
+  },
+
+  // Row 3 horizontal trigger chain: S3 -> EventBridge -> SQS
+  {
+    d: 'M 422 472 L 530 472',
+    stroke: '#3F8624',
+    marker: 'arrow-green',
+    label: { text: 'ObjectCreated', x: 434, y: 450, w: 84, stroke: '#D9F99D', color: '#3F6212' },
   },
   {
-    d: 'M 725 296 L 725 351',
+    d: 'M 597 472 L 690 472',
     stroke: '#E7157B',
     marker: 'arrow-pink',
-    label: { text: 'Route Rule', x: 690, y: 314, w: 70, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Route Rule', x: 609, y: 450, w: 70, stroke: '#FBCFE8', color: '#9D174D' },
   },
+
+  // Row 3 -> Row 4 (SQS -> DLQ & SQS -> Worker)
   {
-    d: 'M 725 452 L 725 511',
+    d: 'M 725 538 L 725 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
     dashed: '5 4',
-    label: { text: 'maxReceive = 3', x: 681, y: 471, w: 88, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'maxReceive = 3', x: 681, y: 568, w: 88, stroke: '#FBCFE8', color: '#9D174D' },
   },
   {
-    d: 'M 693 386 L 642 386 L 642 586 L 580 586',
+    d: 'M 702 538 L 702 590 L 502 590 L 502 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
-    label: { text: 'Trigger', x: 615, y: 468, w: 54, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Trigger', x: 568, y: 581, w: 54, stroke: '#FBCFE8', color: '#9D174D' },
   },
+
+  // Row 4: Worker <-> PII Scrubber, S3, DynamoDB
   {
-    d: 'M 513 586 L 349 586',
+    d: 'M 438 650 L 235 650',
     stroke: '#475569',
     marker: 'arrow',
-    label: { text: '1. Mask PII', x: 389, y: 564, w: 80, stroke: '#CBD5E1', color: '#334155' },
+    label: { text: '1. Mask PII', x: 296, y: 628, w: 80, stroke: '#CBD5E1', color: '#334155' },
   },
   {
-    d: 'M 315 652 L 315 689',
+    d: 'M 452 618 L 452 562 L 390 562 L 390 548',
+    stroke: '#3F8624',
+    marker: 'arrow-green',
+    label: { text: '2. Save scrubbed/', x: 341, y: 553, w: 98, stroke: '#D9F99D', color: '#3F6212' },
+  },
+  {
+    d: 'M 440 676 L 440 722 L 122 722 L 122 472 L 166 472',
+    stroke: '#475569',
+    marker: 'arrow',
+    label: { text: '5. Save Annotations', x: 69, y: 582, w: 106, stroke: '#CBD5E1', color: '#334155' },
+  },
+
+  // Row 4 -> Row 5 (ML Inference & Grounding)
+  {
+    d: 'M 200 715 L 200 798 L 280 798',
     stroke: '#01A88D',
     marker: 'arrow-teal',
     dashed: '5 4',
-    label: { text: 'ML PII Detect', x: 272, y: 660, w: 86, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: 'ML PII Detect', x: 157, y: 744, w: 86, stroke: '#99F6E4', color: '#115E59' },
   },
   {
-    d: 'M 526 554 L 460 554 L 460 250 L 510 250',
-    stroke: '#3F8624',
-    marker: 'arrow-green',
-    label: { text: '2. Save scrubbed/', x: 411, y: 492, w: 98, stroke: '#D9F99D', color: '#3F6212' },
-  },
-  {
-    d: 'M 513 602 L 420 602 L 420 715 L 349 715',
+    d: 'M 470 715 L 470 748 L 315 748 L 315 781',
     stroke: '#01A88D',
     marker: 'arrow-teal',
-    label: { text: '3. Inference', x: 372, y: 660, w: 96, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: '3. Inference', x: 346, y: 739, w: 88, stroke: '#99F6E4', color: '#115E59' },
   },
   {
-    d: 'M 347 734 L 510 734',
+    d: 'M 347 816 L 530 816',
     stroke: '#475569',
     marker: 'arrow',
-    label: { text: '4. Grounding', x: 382, y: 712, w: 94, stroke: '#CBD5E1', color: '#334155' },
+    label: { text: '4. Grounding', x: 392, y: 794, w: 94, stroke: '#CBD5E1', color: '#334155' },
   },
+
+  // Core DynamoDB -> Middle DynamoDB Streams (routed cleanly across top gutter)
   {
-    d: 'M 545 554 L 545 493',
-    stroke: '#475569',
-    marker: 'arrow',
-    label: { text: '5. Save Annotations', x: 492, y: 515, w: 106, stroke: '#CBD5E1', color: '#334155' },
-  },
-  {
-    d: 'M 577 426 L 614 426 L 614 152 L 1004 152 L 1004 176',
+    d: 'M 176 440 L 176 380 L 66 380 L 66 130 L 1004 130 L 1004 176',
     stroke: '#3B48CC',
     marker: 'arrow',
-    label: { text: 'Detect Writes', x: 758, y: 143, w: 98, stroke: '#C7D2FE', color: '#3730A3' },
+    label: { text: 'Detect Writes (CDC)', x: 640, y: 121, w: 124, stroke: '#C7D2FE', color: '#3730A3' },
   },
+
+  // Middle column: Streams -> Audit & OMOP
   {
     d: 'M 984 276 L 984 308 L 925 308 L 925 352',
     stroke: '#ED7100',
@@ -309,60 +333,64 @@ const EDGES: EdgeDef[] = [
     dashed: '5 4',
   },
   {
-    d: 'M 925 456 L 925 519',
+    d: 'M 925 456 L 925 549',
     stroke: '#8C4FFF',
     marker: 'arrow-purple',
-    label: { text: 'Log Event', x: 886, y: 479, w: 78, stroke: '#DDD6FE', color: '#5B21B6' },
+    label: { text: 'Log Event', x: 886, y: 494, w: 78, stroke: '#DDD6FE', color: '#5B21B6' },
   },
   {
-    d: 'M 925 621 L 925 684',
+    d: 'M 925 651 L 925 749',
     stroke: '#3F8624',
     marker: 'arrow-green',
-    label: { text: 'NDJSON Batch', x: 880, y: 644, w: 90, stroke: '#D9F99D', color: '#3F6212' },
+    label: { text: 'NDJSON Batch', x: 880, y: 694, w: 90, stroke: '#D9F99D', color: '#3F6212' },
   },
   {
-    d: 'M 1083 456 L 1083 519',
+    d: 'M 1083 456 L 1083 549',
     stroke: '#8C4FFF',
     marker: 'arrow-purple',
-    label: { text: 'OMOP CDM', x: 1044, y: 479, w: 78, stroke: '#DDD6FE', color: '#5B21B6' },
+    label: { text: 'OMOP CDM', x: 1044, y: 494, w: 78, stroke: '#DDD6FE', color: '#5B21B6' },
   },
+  // Firehose OMOP -> S3 Documents (omop/) along clean bottom gutter (clears EventBridge text)
   {
-    d: 'M 1083 621 L 1083 794 L 616 794 L 616 248 L 579 248',
+    d: 'M 1083 651 L 1083 896 L 630 896 L 630 552 L 390 552 L 390 548',
     stroke: '#3F8624',
     marker: 'arrow-green',
     width: 1.9,
     dashed: '6 4',
-    label: { text: 'GZIP NDJSON → omop/', x: 748, y: 785, w: 146, stroke: '#D9F99D', color: '#3F6212' },
+    label: { text: 'GZIP NDJSON → omop/', x: 742, y: 887, w: 146, stroke: '#D9F99D', color: '#3F6212' },
   },
+
+  // Right column: DDoS Circuit Breaker (routed cleanly above group header badges)
   {
-    d: 'M 322 315 L 358 315 L 358 130 L 1302 130 L 1302 204',
+    d: 'M 557 314 L 832 314 L 832 74 L 1302 74 L 1302 214',
     stroke: '#E7157B',
     marker: 'arrow-pink',
     width: 1.9,
     dashed: '6 4',
-    label: { text: 'Invocations & Throttles', x: 945, y: 121, w: 142, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Invocations & Throttles', x: 960, y: 65, w: 142, stroke: '#FBCFE8', color: '#9D174D' },
   },
   {
-    d: 'M 1302 306 L 1302 394',
+    d: 'M 1302 316 L 1302 429',
     stroke: '#E7157B',
     marker: 'arrow-pink',
-    label: { text: '>2000 req / 1m', x: 1255, y: 340, w: 94, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: '>2000 req / 1m', x: 1255, y: 365, w: 94, stroke: '#FBCFE8', color: '#9D174D' },
   },
   {
-    d: 'M 1302 496 L 1302 584',
+    d: 'M 1302 531 L 1302 644',
     stroke: '#ED7100',
     marker: 'arrow-orange',
-    label: { text: 'Invoke', x: 1276, y: 530, w: 52, stroke: '#FED7AA', color: '#9A3412' },
+    label: { text: 'Invoke', x: 1276, y: 580, w: 52, stroke: '#FED7AA', color: '#9A3412' },
   },
+  // Kill Switch -> Lambda API (bottom gutter + clean left side channel, below Cognito/API subtitles)
   {
-    d: 'M 1302 686 L 1302 808 L 42 808 L 42 424 L 290 424 L 290 407',
+    d: 'M 1302 746 L 1302 918 L 44 918 L 44 388 L 598 388 L 598 330 L 559 330',
     stroke: '#DD344C',
     marker: 'arrow-red',
     width: 2.2,
     label: {
       text: 'Set Reserved Concurrency = 0',
-      x: 128,
-      y: 799,
+      x: 196,
+      y: 909,
       w: 212,
       fill: '#FEF2F2',
       stroke: '#FCA5A5',
@@ -529,7 +557,7 @@ ${subLines}
   ).join('\n');
 
   const svg = `<!-- Generated by scripts/generate-architecture-diagram.ts — do not edit manually. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 940" width="1440" height="940" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1054" width="1440" height="1054" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <defs>
     <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
       <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
@@ -544,7 +572,7 @@ ${CUSTOM_ICONS}
   </defs>
 
   <!-- Canvas -->
-  <rect x="0" y="0" width="1440" height="940" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1440" height="1054" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
 
   <!-- Header -->
   <text x="28" y="42" fill="#0F172A" font-size="22" font-weight="700" letter-spacing="-0.3">EHR Annotation Platform — AWS Serverless Architecture</text>
@@ -563,9 +591,9 @@ ${labelsSvg}
 ${nodesSvg}
 
   <!-- Legend -->
-  <rect x="24" y="844" width="1392" height="72" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="44" y="866" fill="#475569" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
-  <g transform="translate(44, 882)">
+  <rect x="24" y="958" width="1392" height="72" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <text x="44" y="980" fill="#475569" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
+  <g transform="translate(44, 996)">
 ${legendSvg}
   </g>
 </svg>
