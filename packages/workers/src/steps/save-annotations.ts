@@ -72,18 +72,31 @@ export async function runSaveAnnotations(
     annotationsToCreate,
   );
 
+  // Merge newly created and already-existing annotations so retries after a
+  // partial failure (annotations written, relationships failed) still resolve
+  // every offset back to its annotation UUID.
+  const existingAnnotations =
+    (await deps.annotationsService.getAnnotationsByDocument?.(documentId)) ??
+    [];
+  const byId = new Map<string, Annotation>();
+  for (const ann of [...existingAnnotations, ...savedAnnotations]) {
+    const annId = ann.id || ann.annotationId;
+    if (annId) byId.set(annId, ann);
+  }
+  const allAnnotations = Array.from(byId.values());
+
   const relationshipsToCreate: Omit<
     Relationship,
     'relationshipId' | 'createdAt' | 'documentId' | 'id'
   >[] = [];
 
   for (const rel of relations) {
-    const sourceAnn = savedAnnotations.find(
+    const sourceAnn = allAnnotations.find(
       (ann) =>
         ann.startOffset === rel.source_start &&
         ann.endOffset === rel.source_end,
     );
-    const targetAnn = savedAnnotations.find(
+    const targetAnn = allAnnotations.find(
       (ann) =>
         ann.startOffset === rel.target_start &&
         ann.endOffset === rel.target_end,

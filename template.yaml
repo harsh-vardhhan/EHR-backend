@@ -149,14 +149,22 @@ Resources:
       CodeUri: .
       Handler: packages/workers/src/steps/scrub-pii.handler
       Runtime: nodejs20.x
-      Timeout: 30
+      Timeout: 60
       MemorySize: 256
       Environment:
         Variables:
           DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
+          SAGEMAKER_ENDPOINT_NAME: gliner-biomed-ner-endpoint
       Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref DocumentsBucketName
         - S3WritePolicy:
             BucketName: !Ref DocumentsBucketName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sagemaker:InvokeEndpoint
+              Resource: !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/gliner-biomed-ner-endpoint"
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -203,6 +211,14 @@ Resources:
     Properties:
       MessageRetentionPeriod: 1209600 # 14 days
 
+  EhrDlqAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "EhrDlqAlertTopic-${AWS::StackName}"
+      Subscription:
+        - Endpoint: !Ref NotificationEmail
+          Protocol: email
+
   EhrDlqAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -219,7 +235,7 @@ Resources:
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
       AlarmActions:
-        - !Ref EhrKillSwitchTopic
+        - !Ref EhrDlqAlertTopic
 
   EhrStateMachineRole:
     Type: AWS::IAM::Role
@@ -294,7 +310,8 @@ Resources:
                 "Resource": "${ScrubArn}",
                 "Parameters": {
                   "documentId.$": "$.ingest.documentId",
-                  "text.$": "$.ingest.text"
+                  "bucket.$": "$.ingest.bucket",
+                  "key.$": "$.ingest.key"
                 },
                 "ResultPath": "$.scrub",
                 "Retry": [
@@ -303,66 +320,107 @@ Resources:
                 "Catch": [
                   { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
                 ],
+                "Next": "PrepareNerRequest"
+              },
+              "PrepareNerRequest": {
+                "Type": "Pass",
+                "Parameters": {
+                  "text.$": "$.scrub.scrubbedText"
+                },
+                "ResultPath": "$.nerInput",
                 "Next": "InvokeBiomedNer"
               },
               "InvokeBiomedNer": {
                 "Type": "Task",
-                "Resource": "arn:aws:states:::sagemaker:invokeEndpoint",
+                "Resource": "arn:aws:states:::aws-sdk:sagemakerruntime:invokeEndpoint",
                 "Parameters": {
                   "EndpointName": "gliner-biomed-ner-endpoint",
                   "ContentType": "application/json",
-                  "Body": {
-                    "text.$": "$.scrub.scrubbedText"
-                  }
+                  "Body.$": "States.JsonToString($.nerInput)"
                 },
                 "ResultPath": "$.ner",
                 "Retry": [
-                  { "ErrorEquals": ["SageMaker.AmazonSageMakerException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
+                  { "ErrorEquals": ["SageMakerRuntime.SageMakerRuntimeException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
                 ],
                 "Catch": [
                   { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
                 ],
+                "Next": "ParseNerBody"
+              },
+              "ParseNerBody": {
+                "Type": "Pass",
+                "Parameters": {
+                  "parsed.$": "States.StringToJson($.ner.Body)"
+                },
+                "ResultPath": "$.nerParsed",
+                "Next": "PrepareRelexRequest"
+              },
+              "PrepareRelexRequest": {
+                "Type": "Pass",
+                "Parameters": {
+                  "text.$": "$.scrub.scrubbedText"
+                },
+                "ResultPath": "$.relexInput",
                 "Next": "InvokeRelex"
               },
               "InvokeRelex": {
                 "Type": "Task",
-                "Resource": "arn:aws:states:::sagemaker:invokeEndpoint",
+                "Resource": "arn:aws:states:::aws-sdk:sagemakerruntime:invokeEndpoint",
                 "Parameters": {
                   "EndpointName": "gliner-relex-endpoint",
                   "ContentType": "application/json",
-                  "Body": {
-                    "text.$": "$.scrub.scrubbedText"
-                  }
+                  "Body.$": "States.JsonToString($.relexInput)"
                 },
                 "ResultPath": "$.relex",
                 "Retry": [
-                  { "ErrorEquals": ["SageMaker.AmazonSageMakerException", "States.TaskFailed"], "IntervalSeconds": 5,
-                  "MaxAttempts": 3, "BackoffRate": 2.0 }
+                  { "ErrorEquals": ["SageMakerRuntime.SageMakerRuntimeException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
                 ],
                 "Catch": [
                   { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
                 ],
+                "Next": "ParseRelexBody"
+              },
+              "ParseRelexBody": {
+                "Type": "Pass",
+                "Parameters": {
+                  "parsed.$": "States.StringToJson($.relex.Body)"
+                },
+                "ResultPath": "$.relexParsed",
+                "Next": "PreparePostprocessRequest"
+              },
+              "PreparePostprocessRequest": {
+                "Type": "Pass",
+                "Parameters": {
+                  "text.$": "$.scrub.scrubbedText",
+                  "entities.$": "$.nerParsed.parsed.entities",
+                  "raw_relations.$": "$.relexParsed.parsed.raw_relations"
+                },
+                "ResultPath": "$.postprocessInput",
                 "Next": "InvokePostprocess"
               },
               "InvokePostprocess": {
                 "Type": "Task",
-                "Resource": "arn:aws:states:::sagemaker:invokeEndpoint",
+                "Resource": "arn:aws:states:::aws-sdk:sagemakerruntime:invokeEndpoint",
                 "Parameters": {
                   "EndpointName": "clinical-postprocess-endpoint",
                   "ContentType": "application/json",
-                  "Body": {
-                    "text.$": "$.scrub.scrubbedText",
-                    "entities.$": "States.StringToJson($.ner.Body).entities",
-                    "raw_relations.$": "States.StringToJson($.relex.Body).raw_relations"
-                  }
+                  "Body.$": "States.JsonToString($.postprocessInput)"
                 },
                 "ResultPath": "$.postprocess",
                 "Retry": [
-                  { "ErrorEquals": ["SageMaker.AmazonSageMakerException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
+                  { "ErrorEquals": ["SageMakerRuntime.SageMakerRuntimeException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
                 ],
                 "Catch": [
                   { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
                 ],
+                "Next": "ParsePostprocessBody"
+              },
+              "ParsePostprocessBody": {
+                "Type": "Pass",
+                "Parameters": {
+                  "parsed.$": "States.StringToJson($.postprocess.Body)"
+                },
+                "ResultPath": "$.postprocessParsed",
                 "Next": "SaveAnnotations"
               },
               "SaveAnnotations": {
@@ -370,8 +428,8 @@ Resources:
                 "Resource": "${SaveArn}",
                 "Parameters": {
                   "documentId.$": "$.ingest.documentId",
-                  "entities.$": "States.StringToJson($.postprocess.Body).entities",
-                  "relations.$": "States.StringToJson($.postprocess.Body).relations"
+                  "entities.$": "$.postprocessParsed.parsed.entities",
+                  "relations.$": "$.postprocessParsed.parsed.relations"
                 },
                 "ResultPath": "$.save",
                 "Retry": [
@@ -438,8 +496,7 @@ Resources:
               - !Ref DocumentsBucketName
           object:
             key:
-              - prefix: "documents/"
-              - suffix: ".txt"
+              - wildcard: "documents/*.txt"
       State: ENABLED
       Targets:
         - Arn: !GetAtt EhrClinicalPipelineStateMachine.Arn
@@ -773,7 +830,7 @@ Resources:
       EndpointName: gliner-biomed-ner-endpoint
       EndpointConfigName: !GetAtt BiomedNerEndpointConfig.EndpointConfigName
 
-  RelexModel:
+  SageMakerModel:
     Type: AWS::SageMaker::Model
     Condition: ShouldDeploySageMaker
     Properties:
@@ -786,23 +843,23 @@ Resources:
           SAGEMAKER_SUBMIT_DIRECTORY: !Ref RelexModelDataUrl
           SAGEMAKER_MODEL_SERVER_WORKERS: "1"
 
-  RelexEndpointConfig:
+  SageMakerEndpointConfig:
     Type: AWS::SageMaker::EndpointConfig
     Condition: ShouldDeploySageMaker
     Properties:
       ProductionVariants:
         - VariantName: AllTraffic
-          ModelName: !GetAtt RelexModel.ModelName
+          ModelName: !GetAtt SageMakerModel.ModelName
           ServerlessConfig:
             MemorySizeInMB: 3072
             MaxConcurrency: 1
 
-  RelexEndpoint:
+  SageMakerEndpoint:
     Type: AWS::SageMaker::Endpoint
     Condition: ShouldDeploySageMaker
     Properties:
       EndpointName: gliner-relex-endpoint
-      EndpointConfigName: !GetAtt RelexEndpointConfig.EndpointConfigName
+      EndpointConfigName: !GetAtt SageMakerEndpointConfig.EndpointConfigName
 
   PostprocessModel:
     Type: AWS::SageMaker::Model

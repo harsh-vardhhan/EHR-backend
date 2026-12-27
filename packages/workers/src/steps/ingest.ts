@@ -20,7 +20,6 @@ export interface IngestResult {
   documentId: string;
   bucket: string;
   key: string;
-  text: string;
   isDuplicate: boolean;
 }
 
@@ -62,11 +61,12 @@ export async function runIngest(
     await deps.annotationsService.getAnnotationsByDocument(documentId);
   const isDuplicate = Boolean(existing && existing.length > 0);
 
+  // Return only S3 references (never raw note text) to stay well within
+  // Step Functions' 256 KiB state payload limit.
   return {
     documentId,
     bucket: s3Bucket,
     key,
-    text: doc.text,
     isDuplicate,
   };
 }
