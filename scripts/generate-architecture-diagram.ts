@@ -184,9 +184,10 @@ const NODES: NodeDef[] = [
   { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/'] },
   { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['documents/*.txt'] },
   { icon: 'icon-stepfunctions', x: 725, y: 472, title: 'Step Functions', lines: ['Standard State Machine'] },
-  // Row 4: Async Processing
-  { icon: 'icon-scrubber', x: 200, y: 650, title: 'PII Scrubber', lines: ['Regex + ML NER'] },
-  { icon: 'icon-lambda', x: 470, y: 650, title: '3 Step Lambdas', lines: ['Ingest · Scrub · Save'] },
+  // Row 4: 3 Step Functions Lambdas + DLQ
+  { icon: 'icon-lambda', x: 225, y: 650, title: 'Ingest Lambda', lines: ['Node 20 · 30s'] },
+  { icon: 'icon-lambda', x: 385, y: 650, title: 'ScrubPii Lambda', lines: ['Regex + ML · 60s'] },
+  { icon: 'icon-lambda', x: 545, y: 650, title: 'Save Lambda', lines: ['Node 20 · 30s'] },
   { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['14d Retention + Alarm'] },
   // Row 5: ML Inference & Ontology Grounding
   { icon: 'icon-sagemaker', x: 315, y: 816, title: '3 SageMaker Endpoints', lines: ['Biomed 3G · ReLex 3G', 'Postprocess 2G (opt.)'] },
@@ -257,7 +258,7 @@ const EDGES: EdgeDef[] = [
     label: { text: 'Route Rule', x: 609, y: 450, w: 70, stroke: '#FBCFE8', color: '#9D174D' },
   },
 
-  // Row 3 -> Row 4 (Step Functions -> DLQ & Step Functions -> Step Lambdas)
+  // Row 3 -> Row 4 (Step Functions -> DLQ & Step Functions -> 3 Step Lambdas)
   {
     d: 'M 725 538 L 725 615',
     stroke: '#E7157B',
@@ -266,27 +267,31 @@ const EDGES: EdgeDef[] = [
     label: { text: 'Catch ALL → DLQ', x: 677, y: 568, w: 96, stroke: '#FBCFE8', color: '#9D174D' },
   },
   {
-    d: 'M 702 538 L 702 590 L 502 590 L 502 615',
+    d: 'M 702 538 L 702 590 L 225 590 L 225 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
-    label: { text: 'Orchestrate', x: 556, y: 581, w: 78, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Orchestrate (Ingest → Scrub → Save)', x: 422, y: 581, w: 196, stroke: '#FBCFE8', color: '#9D174D' },
+  },
+  {
+    d: 'M 385 590 L 385 615',
+    stroke: '#E7157B',
+    marker: 'arrow-pink',
+  },
+  {
+    d: 'M 545 590 L 545 615',
+    stroke: '#E7157B',
+    marker: 'arrow-pink',
   },
 
-  // Row 4: Worker <-> PII Scrubber, S3, DynamoDB
+  // Row 4: Step Lambdas <-> S3, DynamoDB
   {
-    d: 'M 438 650 L 235 650',
-    stroke: '#475569',
-    marker: 'arrow',
-    label: { text: '1. Mask PII', x: 296, y: 628, w: 80, stroke: '#CBD5E1', color: '#334155' },
-  },
-  {
-    d: 'M 452 618 L 452 562 L 390 562 L 390 548',
+    d: 'M 385 618 L 385 562 L 390 562 L 390 548',
     stroke: '#3F8624',
     marker: 'arrow-green',
-    label: { text: '2. Save scrubbed/', x: 341, y: 553, w: 98, stroke: '#D9F99D', color: '#3F6212' },
+    label: { text: '2. Save scrubbed/', x: 280, y: 553, w: 98, stroke: '#D9F99D', color: '#3F6212' },
   },
   {
-    d: 'M 440 676 L 440 722 L 122 722 L 122 472 L 166 472',
+    d: 'M 545 715 L 545 730 L 122 730 L 122 472 L 166 472',
     stroke: '#475569',
     marker: 'arrow',
     label: { text: '5. Save Annotations', x: 69, y: 582, w: 106, stroke: '#CBD5E1', color: '#334155' },
@@ -294,17 +299,17 @@ const EDGES: EdgeDef[] = [
 
   // Row 4 -> Row 5 (ML Inference & Grounding)
   {
-    d: 'M 200 715 L 200 798 L 280 798',
+    d: 'M 355 715 L 355 748 L 315 748 L 315 781',
     stroke: '#01A88D',
     marker: 'arrow-teal',
     dashed: '5 4',
-    label: { text: 'ML PII Detect', x: 157, y: 744, w: 86, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: 'ML PII Detect', x: 185, y: 744, w: 86, stroke: '#99F6E4', color: '#115E59' },
   },
   {
-    d: 'M 470 715 L 470 748 L 315 748 L 315 781',
+    d: 'M 702 590 L 642 590 L 642 756 L 332 756 L 332 781',
     stroke: '#01A88D',
     marker: 'arrow-teal',
-    label: { text: '3. Native Invoke', x: 338, y: 739, w: 102, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: '3. Native Invoke', x: 372, y: 748, w: 102, stroke: '#99F6E4', color: '#115E59' },
   },
   {
     d: 'M 347 816 L 530 816',
