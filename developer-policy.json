@@ -73,7 +73,10 @@
 				"logs:GetLogEvents",
 				"servicequotas:ListServiceQuotas",
 				"servicequotas:GetServiceQuota",
-				"servicequotas:ListRequestedServiceQuotaChangeHistory"
+				"servicequotas:ListRequestedServiceQuotaChangeHistory",
+				"states:ListExecutions",
+				"states:DescribeExecution",
+				"states:GetExecutionHistory"
 			],
 			"Resource": "*"
 		},
