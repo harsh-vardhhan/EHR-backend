@@ -40,7 +40,7 @@ jobs:
       run: bun run build
 
   lint-python:
-    name: Lint Python (Ruff)
+    name: Lint & Type Check Python (Ruff + ty)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +48,12 @@ jobs:
         uses: astral-sh/ruff-action@v3
         with:
           src: "./ml"
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+      - name: Run ty Type Checker
+        working-directory: ./ml
+        # Ignore import-not-found & unused-ignore-comment in CI since heavy ML wheels (torch/transformers) aren't installed
+        run: uvx ty check --ignore import-not-found --ignore unused-ignore-comment .
 
   docker-aot-smoke-test:
     name: Docker AOT Build & Smoke Test

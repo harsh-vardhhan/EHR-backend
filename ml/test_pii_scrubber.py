@@ -4,7 +4,7 @@ import os
 from gliner import GLiNER
 
 
-def mask_string(matched_text, label):
+def mask_string(matched_text: str, label: str) -> str:
     length = len(matched_text)
     if length <= len(label) + 2:
         return "X" * length
@@ -14,7 +14,7 @@ def mask_string(matched_text, label):
     return f"{prefix}{'X' * padding_length}{suffix}"
 
 
-def test_ml_pii_scrubber():
+def test_ml_pii_scrubber() -> None:
     notes_path = os.path.join(
         os.path.dirname(__file__),
         "..",

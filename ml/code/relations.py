@@ -1,4 +1,11 @@
-def find_overlapping_entity(start, end, entities):
+from typing import Any
+
+
+def find_overlapping_entity(
+    start: int,
+    end: int,
+    entities: list[dict[str, Any]],
+) -> dict[str, Any] | None:
     best_overlap = 0
     best_ent = None
     for ent in entities:
@@ -15,7 +22,10 @@ def find_overlapping_entity(start, end, entities):
     return best_ent
 
 
-def align_relations(raw_relations, formatted_entities):
+def align_relations(
+    raw_relations: list[Any],
+    formatted_entities: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     formatted_relations = []
 
     for rel in raw_relations:

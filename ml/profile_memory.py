@@ -8,14 +8,14 @@ import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), "code"))
 
 
-def get_memory_usage_mb():
+def get_memory_usage_mb() -> float:
     maxrss_bytes = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     # On macOS, ru_maxrss is in bytes; on Linux, it is in kilobytes.
     # Since OS is macOS (mac), ru_maxrss is in bytes.
     return maxrss_bytes / 1024 / 1024
 
 
-def main():
+def main() -> None:
     print("==========================================")
     print("Memory Profiling for Clinical Extraction")
     print("==========================================")

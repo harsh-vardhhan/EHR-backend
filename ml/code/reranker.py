@@ -1,10 +1,11 @@
 import re
+from typing import Any
 
 import requests
 import torch
 
 
-def get_vocabularies(label):
+def get_vocabularies(label: str) -> list[str]:
     if label == "Clinical Condition" or label == "Clinical Finding":
         return ["SNOMED", "ICD10CM"]
     elif label == "Medication Statement":
@@ -14,7 +15,7 @@ def get_vocabularies(label):
     return ["SNOMED", "RxNorm", "ICD10CM"]
 
 
-def get_domains(label):
+def get_domains(label: str) -> list[str]:
     if label == "Clinical Condition" or label == "Clinical Finding":
         return ["Condition", "Observation"]
     elif label == "Medication Statement":
@@ -24,7 +25,7 @@ def get_domains(label):
     return []
 
 
-def normalize_text(text, label):
+def normalize_text(text: str, label: str) -> str:
     cleaned = text.strip()
 
     acronym_map = {
@@ -101,7 +102,7 @@ def normalize_text(text, label):
     return cleaned if cleaned else text
 
 
-def get_sapbert_embedding(text, model, tokenizer):
+def get_sapbert_embedding(text: str, model: Any, tokenizer: Any) -> torch.Tensor:
     inputs = tokenizer(text, return_tensors="pt", padding=True, truncation=True)
     # Move tensors to the same device as model
     device = next(model.parameters()).device
@@ -112,7 +113,12 @@ def get_sapbert_embedding(text, model, tokenizer):
     return outputs.last_hidden_state[0, 0, :]
 
 
-def resolve_concepts(formatted_entities, sapbert_model, sapbert_tokenizer, api_key):
+def resolve_concepts(
+    formatted_entities: list[dict[str, Any]],
+    sapbert_model: Any,
+    sapbert_tokenizer: Any,
+    api_key: str | None,
+) -> None:
     # Initialize concept_code for all entities
     for ent in formatted_entities:
         ent["concept_code"] = ""

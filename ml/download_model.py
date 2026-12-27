@@ -3,7 +3,7 @@ import os
 from huggingface_hub import snapshot_download
 
 
-def download():
+def download() -> None:
     print("Downloading knowledgator/gliner-relex-base-v1.0 model weights...")
     local_dir = os.path.join(os.path.dirname(__file__), "model")
     snapshot_download(
