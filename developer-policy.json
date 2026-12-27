@@ -68,7 +68,10 @@
 				"cloudwatch:DescribeAlarms",
 				"logs:DescribeLogGroups",
 				"logs:DescribeLogStreams",
-				"logs:GetLogEvents"
+				"logs:GetLogEvents",
+				"servicequotas:ListServiceQuotas",
+				"servicequotas:GetServiceQuota",
+				"servicequotas:ListRequestedServiceQuotaChangeHistory"
 			],
 			"Resource": "*"
 		},
