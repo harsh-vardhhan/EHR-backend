@@ -7,20 +7,20 @@ Serverless backend for clinical note de-identification, NLP entity/relation extr
 
 **Live Demo:** [https://ehr-backend-frontend.vercel.app/](https://ehr-backend-frontend.vercel.app/)
 
-- **Stack:** TypeScript, Bun 1.5 AOT (`EhrBackendFunction`), Elysia, Mastra (`@mastra/core`), ElectroDB, AWS SAM + GitHub Actions OIDC, PyTorch on SageMaker Serverless.
+- **Stack:** TypeScript, Bun 1.5 AOT (`EhrBackendFunction`), Elysia, AWS Step Functions, ElectroDB, AWS SAM + GitHub Actions OIDC, PyTorch on 3 split SageMaker Serverless endpoints.
 - **Runtime Highlight:** Compiling `EhrBackendFunction` with Bun 1.5 `bun compile` reduced CloudWatch `Max Memory Used` from **99–101 MB → 68–70 MB (~30%)**.
 - **Capabilities:** Clinical NER & relation extraction, assertion classification (*Positive* / *Negated* / *Possible*), OMOP/ICD-10/RxNorm/SNOMED-CT grounding, and HIPAA-aligned PII scrubbing.
 
 ## Clinical NLP Pipeline
 
-All four models run inside SageMaker Serverless (PyTorch), grounded against [OMOPHub](https://omophub.com):
+All four models run across **3 split SageMaker Serverless endpoints** (PyTorch, all `≤ 3072 MB`), orchestrated by **AWS Step Functions** and grounded against [OMOPHub](https://omophub.com):
 
-| Task | Model | Responsibility |
-| :--- | :--- | :--- |
-| **NER** | [`Ihor/gliner-biomed-base-v1.0`](https://huggingface.co/Ihor/gliner-biomed-base-v1.0) | Conditions, findings, medications, procedures |
-| **Relation Extraction** | [`knowledgator/gliner-relex-base-v1.0`](https://huggingface.co/knowledgator/gliner-relex-base-v1.0) | Links entities (e.g. `treatment_for`, `associated_with`) |
-| **Assertion** | [`bvanaken/clinical-assertion-negation-bert`](https://huggingface.co/bvanaken/clinical-assertion-negation-bert) | Classifies *Positive*, *Negated*, or *Possible* |
-| **Concept Resolution** | [`cambridgeltl/SapBERT-from-PubMedBERT-fulltext`](https://huggingface.co/cambridgeltl/SapBERT-from-PubMedBERT-fulltext) | Reranks candidate SNOMED-CT, RxNorm, ICD-10-CM & CPT codes |
+| Task | Model | Endpoint & Memory | Responsibility |
+| :--- | :--- | :--- | :--- |
+| **NER** | [`Ihor/gliner-biomed-base-v1.0`](https://huggingface.co/Ihor/gliner-biomed-base-v1.0) | `gliner-biomed-ner-endpoint` (`3072 MB`) | Conditions, findings, medications, procedures |
+| **Relation Extraction** | [`knowledgator/gliner-relex-base-v1.0`](https://huggingface.co/knowledgator/gliner-relex-base-v1.0) | `gliner-relex-endpoint` (`3072 MB`) | Links entities (e.g. `treatment_for`, `associated_with`) |
+| **Assertion** | [`bvanaken/clinical-assertion-negation-bert`](https://huggingface.co/bvanaken/clinical-assertion-negation-bert) | `clinical-postprocess-endpoint` (`2048 MB`) | Classifies *Positive*, *Negated*, or *Possible* (`qint8`) |
+| **Concept Resolution** | [`cambridgeltl/SapBERT-from-PubMedBERT-fulltext`](https://huggingface.co/cambridgeltl/SapBERT-from-PubMedBERT-fulltext) | `clinical-postprocess-endpoint` (`2048 MB`) | Reranks candidate SNOMED-CT, RxNorm, ICD-10-CM & CPT codes |
 
 ```mermaid
 graph TD
@@ -37,7 +37,7 @@ graph TD
     class OMOP ext;
 ```
 
-- **HIPAA & Privacy:** Raw notes stay encrypted in S3 (`documents/`); the Mastra worker masks PII (names, dates, phone, SSN, MRN) before inference and writes de-identified text to `scrubbed/` and structured offsets to DynamoDB.
+- **HIPAA & Privacy:** Raw notes stay encrypted in S3 (`documents/`); the Step Functions `ScrubPii` Lambda reads raw text from S3, masks PII (names, dates, phone, SSN, MRN, addresses via regex + ML NER), writes de-identified text to `scrubbed/`, and enforces a 100 KiB inline state limit before passing scrubbed text to SageMaker.
 
 ## AWS Architecture
 
@@ -92,9 +92,9 @@ sequenceDiagram
 | :--- | :--- |
 | **Auth & Edge** | Cognito clinician auth + `x-api-key`, `ALLOWED_ORIGINS`, `x-origin-verify`, and 60 req/min IP rate limit (`elysia-rate-limit`). |
 | **Billing Gateway** | Direct Lambda Function URL (no API Gateway per-request fees). |
-| **Circuit Breaker** | CloudWatch Alarm (`>2000 req/1m`) → SNS → Kill-Switch Lambda sets reserved concurrency to `0`. |
-| **Concurrency & Queues** | `ReservedConcurrentExecutions: 2` (API & Worker), SQS `BatchSize: 5`, `VisibilityTimeout: 720s`, `ReportBatchItemFailures`, DLQ (`maxReceiveCount: 3`). |
-| **Loop & Timeout Guards** | EventBridge triggers only on `documents/` (scrubbed writes go to `scrubbed/`); SageMaker calls abort after 30s. |
+| **Circuit Breaker** | CloudWatch Alarm (`>2000 req/1m`) → `EhrKillSwitchTopic` → Kill-Switch Lambda sets API reserved concurrency to `0`. |
+| **Concurrency & Orchestration** | `ReservedConcurrentExecutions: 2` (API), AWS Step Functions Standard (`Ingest → ScrubPii → Biomed NER → ReLex → Postprocess → Save`), `MaxConcurrency: 1` per SageMaker endpoint, `Catch` → `EhrAnnotationDLQ` (14d retention) + dedicated `EhrDlqAlertTopic` alarm. |
+| **Loop & Size Guards** | EventBridge matches `wildcard: "documents/*.txt"` only (so `scrubbed/*.txt` never re-triggers); `Ingest` passes S3 refs only and `ScrubPii` caps inline state text at 100 KiB. |
 | **Least-Privilege IAM** | `developer-policy.json` restricts dev access to data-plane ops and read-only logs. |
 
 > **Recovery:** after a kill-switch trip, restore the API Lambda's reserved concurrency via AWS Console/CLI or redeploy `template.yaml`.
@@ -114,7 +114,7 @@ bun run dev
 cd ml && uv run server.py   # local GLiNER-ReLex, SapBERT & Assertion server (:5000)
 bun run cleanup             # purge DynamoDB items & S3 documents/ + scrubbed/
 bun run seed                # upload sample notes to S3 documents/
-bun run test:local-worker   # run Mastra worker locally against :5000 + OMOPHub
+bun run test:local-worker   # run pipeline steps sequentially locally against :5000 + OMOPHub
 ```
 
 **Key scripts:** `bun run build` · `bun run lint` · `bun run test` · `bun --filter workers test:kill-switch` · `bun --filter workers test:dlq` · `bun --filter workers verify:sagemaker` · `bun --filter api verify:cloud`

@@ -31,6 +31,7 @@ const OFFICIAL_AWS_ICONS: Record<string, string> = {
   'icon-s3': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Storage/64/Arch_Amazon-Simple-Storage-Service_64.svg`,
   'icon-dynamodb': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Database/64/Arch_Amazon-DynamoDB_64.svg`,
   'icon-eventbridge': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-EventBridge_64.svg`,
+  'icon-stepfunctions': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_AWS-Step-Functions_64.svg`,
   'icon-sqs': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-Simple-Queue-Service_64.svg`,
   'icon-sns': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-Simple-Notification-Service_64.svg`,
   'icon-firehose': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Analytics/Arch_64/Arch_Amazon-Kinesis-Firehose_64.svg`,
@@ -179,14 +180,14 @@ const NODES: NodeDef[] = [
   // Row 3: Storage & Event Trigger
   { icon: 'icon-dynamodb', x: 200, y: 472, title: 'Amazon DynamoDB', lines: ['Single-Table (ElectroDB)'] },
   { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/'] },
-  { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['Event Bus Rule'] },
-  { icon: 'icon-sqs', x: 725, y: 472, title: 'Amazon SQS', lines: ['Annotation Queue'] },
+  { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['documents/*.txt'] },
+  { icon: 'icon-stepfunctions', x: 725, y: 472, title: 'Step Functions', lines: ['Standard State Machine'] },
   // Row 4: Async Processing
-  { icon: 'icon-scrubber', x: 200, y: 650, title: 'PII Scrubber', lines: ['De-identification'] },
-  { icon: 'icon-lambda', x: 470, y: 650, title: 'Mastra NLP Worker', lines: ['AWS Lambda · Node 20'] },
-  { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['Dead Letter Queue'] },
+  { icon: 'icon-scrubber', x: 200, y: 650, title: 'PII Scrubber', lines: ['Regex + ML NER'] },
+  { icon: 'icon-lambda', x: 470, y: 650, title: '3 Step Lambdas', lines: ['Ingest · Scrub · Save'] },
+  { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['14d Retention + Alarm'] },
   // Row 5: ML Inference & Ontology Grounding
-  { icon: 'icon-sagemaker', x: 315, y: 816, title: 'Amazon SageMaker', lines: ['Serverless · PyTorch (opt.)'] },
+  { icon: 'icon-sagemaker', x: 315, y: 816, title: '3 SageMaker Endpoints', lines: ['Biomed 3G · ReLex 3G', 'Postprocess 2G (opt.)'] },
   { icon: 'icon-omop', x: 565, y: 816, title: 'OMOPHub', lines: ['Vocabulary API'] },
 
   // Middle column: Compliance & OMOP Streaming (top -> bottom)
@@ -254,19 +255,19 @@ const EDGES: EdgeDef[] = [
     label: { text: 'Route Rule', x: 609, y: 450, w: 70, stroke: '#FBCFE8', color: '#9D174D' },
   },
 
-  // Row 3 -> Row 4 (SQS -> DLQ & SQS -> Worker)
+  // Row 3 -> Row 4 (Step Functions -> DLQ & Step Functions -> Step Lambdas)
   {
     d: 'M 725 538 L 725 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
     dashed: '5 4',
-    label: { text: 'maxReceive = 3', x: 681, y: 568, w: 88, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Catch ALL → DLQ', x: 677, y: 568, w: 96, stroke: '#FBCFE8', color: '#9D174D' },
   },
   {
     d: 'M 702 538 L 702 590 L 502 590 L 502 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
-    label: { text: 'Trigger', x: 568, y: 581, w: 54, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Orchestrate', x: 556, y: 581, w: 78, stroke: '#FBCFE8', color: '#9D174D' },
   },
 
   // Row 4: Worker <-> PII Scrubber, S3, DynamoDB
@@ -301,7 +302,7 @@ const EDGES: EdgeDef[] = [
     d: 'M 470 715 L 470 748 L 315 748 L 315 781',
     stroke: '#01A88D',
     marker: 'arrow-teal',
-    label: { text: '3. Inference', x: 346, y: 739, w: 88, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: '3. Native Invoke', x: 338, y: 739, w: 102, stroke: '#99F6E4', color: '#115E59' },
   },
   {
     d: 'M 347 816 L 530 816',
