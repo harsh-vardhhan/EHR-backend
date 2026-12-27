@@ -1,0 +1,567 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 940" width="1440" height="940" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <!-- Soft drop shadow for icon badges -->
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
+    </filter>
+
+    <!-- Arrowhead markers -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#ED7100"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#5D8211"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#DD344C"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#01A88D"/>
+    </marker>
+    <marker id="arrow-pink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#E7157B"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#8C4FFF"/>
+    </marker>
+
+    <!-- Reusable AWS-style service icons (60x60 centered at 0,0) -->
+    <!-- User / Clinician -->
+    <g id="icon-user" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#232F3E"/>
+      <circle cx="0" cy="-9" r="9.5" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+      <path d="M -16 17 C -16 6 -8 2 0 2 C 8 2 16 6 16 17" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <!-- AWS Lambda (Compute - #ED7100) -->
+    <g id="icon-lambda" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#ED7100"/>
+      <path d="M -16 17 L -3 -5 L -8 -16 L -14 -16 L -14 -19 L -4 -19 L 13 17 L 7 17 L 0 2 L -9 17 Z" fill="#FFFFFF"/>
+      <path d="M 9 17 L 17 17 L 17 14 L 11 14 Z" fill="#FFFFFF" opacity="0.85"/>
+    </g>
+
+    <!-- Lambda Function URL (Compute - #ED7100) -->
+    <g id="icon-function-url" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#ED7100"/>
+      <circle cx="0" cy="0" r="16" fill="none" stroke="#FFFFFF" stroke-width="2.6"/>
+      <ellipse cx="0" cy="0" rx="7.5" ry="16" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+      <line x1="-16" y1="0" x2="16" y2="0" stroke="#FFFFFF" stroke-width="2.2"/>
+      <line x1="-13.5" y1="-8" x2="13.5" y2="-8" stroke="#FFFFFF" stroke-width="1.8"/>
+      <line x1="-13.5" y1="8" x2="13.5" y2="8" stroke="#FFFFFF" stroke-width="1.8"/>
+    </g>
+
+    <!-- Amazon Cognito (Security - #DD344C) -->
+    <g id="icon-cognito" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#DD344C"/>
+      <path d="M 0 -19 L 15 -13 L 15 -1 C 15 9 8 16 0 20 C -8 16 -15 9 -15 -1 L -15 -13 Z" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linejoin="round"/>
+      <circle cx="0" cy="-4" r="4.5" fill="#FFFFFF"/>
+      <path d="M -7 9 C -7 4 -3.5 2 0 2 C 3.5 2 7 4 7 9" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- Amazon S3 (Storage - #7AA116) -->
+    <g id="icon-s3" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#7AA116"/>
+      <ellipse cx="0" cy="-12" rx="15" ry="5.5" fill="none" stroke="#FFFFFF" stroke-width="2.8"/>
+      <path d="M -15 -12 L -11 13 C -11 16.5 -6 19 0 19 C 6 19 11 16.5 11 13 L 15 -12" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M -14 -8 C -10 -2 10 -2 14 -8" fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity="0.9"/>
+      <circle cx="0" cy="-2" r="2.6" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Amazon S3 Object Lock / WORM (Storage - #7AA116) -->
+    <g id="icon-s3-worm" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#5D8211"/>
+      <ellipse cx="-3" cy="-12" rx="12.5" ry="4.5" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+      <path d="M -15.5 -12 L -12 11 C -12 14 -8 16.5 -3 16.5 C 0 16.5 2.5 15.8 4.5 14.5" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M 9.5 -12 L 8 -2" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+      <!-- Padlock badge -->
+      <rect x="4" y="4" width="14" height="12" rx="2.5" fill="#FFFFFF"/>
+      <path d="M 7.5 4 L 7.5 0.5 C 7.5 -2 14.5 -2 14.5 0.5 L 14.5 4" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+      <circle cx="11" cy="10" r="1.8" fill="#5D8211"/>
+    </g>
+
+    <!-- Amazon DynamoDB (Database - #C925D1) -->
+    <g id="icon-dynamodb" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#C925D1"/>
+      <ellipse cx="0" cy="-12" rx="15" ry="5" fill="none" stroke="#FFFFFF" stroke-width="2.6"/>
+      <path d="M -15 -12 L -15 12 C -15 15 -8.3 17.5 0 17.5 C 8.3 17.5 15 15 15 12 L 15 -12" fill="none" stroke="#FFFFFF" stroke-width="2.6"/>
+      <path d="M -15 -4 C -15 -1 -8.3 1.5 0 1.5 C 8.3 1.5 15 -1 15 -4" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+      <path d="M -15 4 C -15 7 -8.3 9.5 0 9.5 C 8.3 9.5 15 7 15 4" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+      <!-- Lightning bolt -->
+      <path d="M 2 -8 L -4 2 L 1 2 L -2 11 L 6 0 L 1 0 Z" fill="#FFFFFF" opacity="0.95"/>
+    </g>
+
+    <!-- DynamoDB Streams (Database - #C925D1) -->
+    <g id="icon-streams" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#A020A8"/>
+      <ellipse cx="-6" cy="-10" rx="10" ry="3.8" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+      <path d="M -16 -10 L -16 10 C -16 12.2 -11.5 14 -6 14 C -0.5 14 4 12.2 4 10 L 4 -10" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+      <path d="M -16 -3 C -16 -0.8 -11.5 1 -6 1 C -0.5 1 4 -0.8 4 -3" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+      <!-- Stream wave arrows -->
+      <path d="M 8 -7 L 16 -7 M 13 -10 L 16 -7 L 13 -4" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 8 1 L 18 1 M 15 -2 L 18 1 L 15 4" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 8 9 L 15 9 M 12 6 L 15 9 L 12 12" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Amazon EventBridge (App Integration - #E7157B) -->
+    <g id="icon-eventbridge" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#E7157B"/>
+      <circle cx="-13" cy="0" r="4.5" fill="#FFFFFF"/>
+      <circle cx="13" cy="-11" r="4.2" fill="#FFFFFF"/>
+      <circle cx="13" cy="0" r="4.2" fill="#FFFFFF"/>
+      <circle cx="13" cy="11" r="4.2" fill="#FFFFFF"/>
+      <path d="M -8.5 0 L 8.5 0 M -4 0 C 2 0 2 -11 8.5 -11 M -4 0 C 2 0 2 11 8.5 11" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Amazon SQS (App Integration - #E7157B) -->
+    <g id="icon-sqs" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#E7157B"/>
+      <rect x="-17" y="-11" width="11" height="22" rx="2.5" fill="#FFFFFF"/>
+      <rect x="-2.5" y="-11" width="8" height="22" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+      <rect x="9" y="-11" width="8" height="22" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+      <path d="M -11.5 -16 L -11.5 -19 M 1.5 -16 L 1.5 -19 M 13 -16 L 13 -19" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <path d="M -20 16 L 20 16" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Amazon SNS (App Integration - #E7157B) -->
+    <g id="icon-sns" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#E7157B"/>
+      <path d="M -15 -8 L -15 8 L -7 8 L 3 15 L 3 -15 L -7 -8 Z" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M 8 -7 C 11.5 -4 11.5 4 8 7" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M 12.5 -12 C 18 -6.5 18 6.5 12.5 12" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Amazon Kinesis Data Firehose (Analytics - #8C4FFF) -->
+    <g id="icon-firehose" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#8C4FFF"/>
+      <path d="M -17 -11 C -7 -11 -2 -5 4 0 C -2 5 -7 11 -17 11" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M -17 -4 L 15 -4 M 11 -8 L 15 -4 L 11 0" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M -17 4 L 15 4 M 11 0 L 15 4 L 11 8" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Amazon SageMaker (Machine Learning - #01A88D) -->
+    <g id="icon-sagemaker" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#01A88D"/>
+      <circle cx="0" cy="-14" r="3.6" fill="#FFFFFF"/>
+      <circle cx="-13" cy="-5" r="3.6" fill="#FFFFFF"/>
+      <circle cx="13" cy="-5" r="3.6" fill="#FFFFFF"/>
+      <circle cx="-13" cy="9" r="3.6" fill="#FFFFFF"/>
+      <circle cx="13" cy="9" r="3.6" fill="#FFFFFF"/>
+      <circle cx="0" cy="15" r="3.6" fill="#FFFFFF"/>
+      <circle cx="0" cy="1" r="4.6" fill="#FFFFFF"/>
+      <path d="M 0 -14 L -13 -5 L -13 9 L 0 15 L 13 9 L 13 -5 Z M 0 -14 L 0 15 M -13 -5 L 13 9 M 13 -5 L -13 9" stroke="#FFFFFF" stroke-width="1.9" fill="none"/>
+    </g>
+
+    <!-- Amazon CloudWatch (Management - #E7157B) -->
+    <g id="icon-cloudwatch" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#E7157B"/>
+      <path d="M -16 14 L -16 -12 M -16 14 L 17 14" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M -11 8 L -3 -1 L 4 4 L 14 -9" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="14" cy="-9" r="3" fill="#FFFFFF"/>
+    </g>
+
+    <!-- PII Scrubber Service (Internal Security Shield - #334155) -->
+    <g id="icon-scrubber" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#334155"/>
+      <path d="M 0 -17 L 14 -11.5 L 14 -1 C 14 8.5 7.5 15 0 18.5 C -7.5 15 -14 8.5 -14 -1 L -14 -11.5 Z" fill="none" stroke="#38BDF8" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M -6.5 1 L -2 5.5 L 7 -4.5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- OMOPHub External API (External - #475569) -->
+    <g id="icon-omop" filter="url(#shadow)">
+      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#475569"/>
+      <path d="M -11 9 C -15 9 -18 5.8 -18 2 C -18 -1.4 -15.5 -4.2 -12.2 -4.8 C -11.2 -10.5 -6.2 -14.8 0 -14.8 C 6.6 -14.8 12 -9.6 12.4 -3.2 C 15.8 -2.6 18 0.3 18 3.6 C 18 7.1 15.1 9 11.5 9 Z" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+      <text x="0" y="3" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700" letter-spacing="0.3">API</text>
+    </g>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect x="0" y="0" width="1440" height="940" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="42" fill="#0F172A" font-size="22" font-weight="700" letter-spacing="-0.3">EHR Annotation Platform — AWS Serverless Architecture</text>
+  <text x="28" y="63" fill="#64748B" font-size="13">Event-driven clinical NLP ingestion, HIPAA-aligned PII scrubbing, DynamoDB single-table storage, WORM audit trail &amp; DoW circuit breaker</text>
+
+  <!-- ==================== GROUP 1: CORE ==================== -->
+  <rect x="24" y="82" width="796" height="742" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <rect x="40" y="92" width="290" height="26" rx="6" fill="#E2E8F0"/>
+  <text x="52" y="109" fill="#1E293B" font-size="12.5" font-weight="700" letter-spacing="0.2">Clinical Ingestion &amp; NLP Inferences</text>
+
+  <!-- ==================== GROUP 2: STREAMS ==================== -->
+  <rect x="844" y="82" width="320" height="742" rx="12" fill="#F0FDF4" fill-opacity="0.65" stroke="#86EFAC" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <rect x="860" y="92" width="286" height="26" rx="6" fill="#DCFCE7"/>
+  <text x="872" y="109" fill="#14532D" font-size="12.5" font-weight="700" letter-spacing="0.2">Compliance &amp; OMOP Streaming</text>
+
+  <!-- ==================== GROUP 3: DDOS ==================== -->
+  <rect x="1188" y="82" width="228" height="742" rx="12" fill="#FEF2F2" fill-opacity="0.7" stroke="#FCA5A5" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <rect x="1202" y="92" width="200" height="26" rx="6" fill="#FEE2E2"/>
+  <text x="1214" y="109" fill="#7F1D1D" font-size="12.5" font-weight="700" letter-spacing="0.2">DDoS &amp; DoW Circuit Breaker</text>
+
+  <!-- ==================== ARROWS (drawn behind labels) ==================== -->
+  <!-- Clinician -> Lambda URL -->
+  <line x1="128" y1="186" x2="255" y2="186" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Lambda URL -> Lambda API (starts cleanly below Function URL subtitle) -->
+  <line x1="290" y1="252" x2="290" y2="305" stroke="#ED7100" stroke-width="2.2" marker-end="url(#arrow-orange)"/>
+
+  <!-- Cognito -> Lambda API -->
+  <line x1="128" y1="340" x2="255" y2="340" stroke="#DD344C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-red)"/>
+
+  <!-- Lambda API -> S3 Documents (Read scrubbed) -->
+  <path d="M 322 325 L 395 325 L 395 230 L 510 230" fill="none" stroke="#5D8211" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- Lambda API -> DynamoDB (Read/Write) -->
+  <path d="M 322 355 L 395 355 L 395 426 L 510 426" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- S3 Documents -> EventBridge -->
+  <line x1="577" y1="230" x2="690" y2="230" stroke="#5D8211" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- EventBridge -> SQS (starts cleanly below EventBridge subtitle) -->
+  <line x1="725" y1="296" x2="725" y2="351" stroke="#E7157B" stroke-width="2" marker-end="url(#arrow-pink)"/>
+
+  <!-- SQS -> DLQ (starts cleanly below SQS subtitle) -->
+  <line x1="725" y1="452" x2="725" y2="511" stroke="#E7157B" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-pink)"/>
+
+  <!-- SQS -> Mastra NLP Worker -->
+  <path d="M 693 386 L 642 386 L 642 586 L 580 586" fill="none" stroke="#E7157B" stroke-width="2" marker-end="url(#arrow-pink)"/>
+
+  <!-- Worker -> PII Scrubber (1. Mask PII) -->
+  <line x1="513" y1="586" x2="349" y2="586" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- PII Scrubber -> SageMaker (starts cleanly below PII Scrubber subtitle) -->
+  <line x1="315" y1="652" x2="315" y2="689" stroke="#01A88D" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-teal)"/>
+
+  <!-- Worker -> S3 Documents (2. Save scrubbed/) -->
+  <path d="M 526 554 L 460 554 L 460 250 L 510 250" fill="none" stroke="#5D8211" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- Worker -> SageMaker (3. Inference) -->
+  <path d="M 513 602 L 420 602 L 420 715 L 349 715" fill="none" stroke="#01A88D" stroke-width="2" marker-end="url(#arrow-teal)"/>
+
+  <!-- SageMaker -> OMOPHub (4. Grounding) -->
+  <line x1="347" y1="734" x2="510" y2="734" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Worker -> DynamoDB (5. Save Annotations, stops below subtitle) -->
+  <line x1="545" y1="554" x2="545" y2="493" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- DynamoDB -> DynamoDB Streams -->
+  <path d="M 577 426 L 614 426 L 614 152 L 1004 152 L 1004 176" fill="none" stroke="#C925D1" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- DynamoDB Streams -> Audit Lambda (starts cleanly below Streams subtitle) -->
+  <path d="M 984 276 L 984 308 L 925 308 L 925 352" fill="none" stroke="#ED7100" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-orange)"/>
+
+  <!-- DynamoDB Streams -> OMOP Lambda (starts cleanly below Streams subtitle) -->
+  <path d="M 1024 276 L 1024 308 L 1083 308 L 1083 352" fill="none" stroke="#ED7100" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-orange)"/>
+
+  <!-- Audit Lambda -> Firehose Audit (starts cleanly below subtitle) -->
+  <line x1="925" y1="456" x2="925" y2="519" stroke="#8C4FFF" stroke-width="2" marker-end="url(#arrow-purple)"/>
+
+  <!-- Firehose Audit -> S3 Audit WORM (starts cleanly below subtitle) -->
+  <line x1="925" y1="621" x2="925" y2="684" stroke="#5D8211" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- OMOP Lambda -> Firehose OMOP (starts cleanly below subtitle) -->
+  <line x1="1083" y1="456" x2="1083" y2="519" stroke="#8C4FFF" stroke-width="2" marker-end="url(#arrow-purple)"/>
+
+  <!-- Firehose OMOP -> S3 Documents (omop/) via clean bottom channel -->
+  <path d="M 1083 621 L 1083 794 L 616 794 L 616 248 L 579 248" fill="none" stroke="#5D8211" stroke-width="1.9" stroke-dasharray="6 4" marker-end="url(#arrow-green)"/>
+
+  <!-- Lambda API -> CloudWatch Alarm (routed cleanly right of Function URL, along top gutter) -->
+  <path d="M 322 315 L 358 315 L 358 130 L 1302 130 L 1302 204" fill="none" stroke="#E7157B" stroke-width="1.9" stroke-dasharray="6 4" marker-end="url(#arrow-pink)"/>
+
+  <!-- CloudWatch Alarm -> SNS (starts cleanly below subtitle) -->
+  <line x1="1302" y1="306" x2="1302" y2="394" stroke="#E7157B" stroke-width="2" marker-end="url(#arrow-pink)"/>
+
+  <!-- SNS -> Kill Switch Lambda (starts cleanly below subtitle) -->
+  <line x1="1302" y1="496" x2="1302" y2="584" stroke="#ED7100" stroke-width="2" marker-end="url(#arrow-orange)"/>
+
+  <!-- Kill Switch Lambda -> Lambda API (Reserved Concurrency = 0) routed cleanly BELOW text labels -->
+  <path d="M 1302 686 L 1302 808 L 42 808 L 42 424 L 290 424 L 290 407" fill="none" stroke="#DD344C" stroke-width="2.2" marker-end="url(#arrow-red)"/>
+
+  <!-- ==================== EDGE LABEL PILLS ==================== -->
+  <!-- Clinician -> Lambda URL -->
+  <rect x="143" y="164" width="96" height="17" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+  <text x="191" y="176" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">API Key + JWT</text>
+
+  <!-- Lambda URL -> Lambda API -->
+  <rect x="242" y="266" width="96" height="17" rx="4" fill="#FFFFFF" stroke="#FED7AA" stroke-width="0.8"/>
+  <text x="290" y="278" text-anchor="middle" fill="#9A3412" font-size="9.5" font-weight="600">Elysia Router</text>
+
+  <!-- Cognito -> Lambda API -->
+  <rect x="142" y="318" width="98" height="17" rx="4" fill="#FFFFFF" stroke="#FECDD3" stroke-width="0.8"/>
+  <text x="191" y="330" text-anchor="middle" fill="#9F1239" font-size="9.5" font-weight="600">Verify JWT/JWKS</text>
+
+  <!-- Lambda API -> S3 -->
+  <rect x="350" y="264" width="90" height="17" rx="4" fill="#FFFFFF" stroke="#D9F99D" stroke-width="0.8"/>
+  <text x="395" y="276" text-anchor="middle" fill="#3F6212" font-size="9.5" font-weight="600">Read scrubbed/</text>
+
+  <!-- Lambda API -> DynamoDB -->
+  <rect x="355" y="388" width="80" height="17" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+  <text x="395" y="400" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">Read / Write</text>
+
+  <!-- S3 -> EventBridge -->
+  <rect x="593" y="208" width="84" height="17" rx="4" fill="#FFFFFF" stroke="#D9F99D" stroke-width="0.8"/>
+  <text x="635" y="220" text-anchor="middle" fill="#3F6212" font-size="9.5" font-weight="600">ObjectCreated</text>
+
+  <!-- EventBridge -> SQS -->
+  <rect x="690" y="314" width="70" height="17" rx="4" fill="#FFFFFF" stroke="#FBCFE8" stroke-width="0.8"/>
+  <text x="725" y="326" text-anchor="middle" fill="#9D174D" font-size="9.5" font-weight="600">Route Rule</text>
+
+  <!-- SQS -> DLQ -->
+  <rect x="681" y="471" width="88" height="17" rx="4" fill="#FFFFFF" stroke="#FBCFE8" stroke-width="0.8"/>
+  <text x="725" y="483" text-anchor="middle" fill="#9D174D" font-size="9.5" font-weight="600">maxReceive = 3</text>
+
+  <!-- SQS -> Worker -->
+  <rect x="615" y="468" width="54" height="17" rx="4" fill="#FFFFFF" stroke="#FBCFE8" stroke-width="0.8"/>
+  <text x="642" y="480" text-anchor="middle" fill="#9D174D" font-size="9.5" font-weight="600">Trigger</text>
+
+  <!-- Worker -> PII Scrubber -->
+  <rect x="389" y="564" width="80" height="17" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+  <text x="429" y="576" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">1. Mask PII</text>
+
+  <!-- PII Scrubber -> SageMaker -->
+  <rect x="272" y="660" width="86" height="17" rx="4" fill="#FFFFFF" stroke="#99F6E4" stroke-width="0.8"/>
+  <text x="315" y="672" text-anchor="middle" fill="#115E59" font-size="9.5" font-weight="600">ML PII Detect</text>
+
+  <!-- Worker -> S3 -->
+  <rect x="411" y="492" width="98" height="17" rx="4" fill="#FFFFFF" stroke="#D9F99D" stroke-width="0.8"/>
+  <text x="460" y="504" text-anchor="middle" fill="#3F6212" font-size="9.5" font-weight="600">2. Save scrubbed/</text>
+
+  <!-- Worker -> SageMaker -->
+  <rect x="372" y="660" width="96" height="17" rx="4" fill="#FFFFFF" stroke="#99F6E4" stroke-width="0.8"/>
+  <text x="420" y="672" text-anchor="middle" fill="#115E59" font-size="9.5" font-weight="600">3. Inference</text>
+
+  <!-- SageMaker -> OMOPHub -->
+  <rect x="382" y="712" width="94" height="17" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+  <text x="429" y="724" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">4. Grounding</text>
+
+  <!-- Worker -> DynamoDB -->
+  <rect x="492" y="515" width="106" height="17" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+  <text x="545" y="527" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="600">5. Save Annotations</text>
+
+  <!-- DynamoDB -> Streams -->
+  <rect x="758" y="143" width="98" height="17" rx="4" fill="#FFFFFF" stroke="#F5D0FE" stroke-width="0.8"/>
+  <text x="807" y="155" text-anchor="middle" fill="#86198F" font-size="9.5" font-weight="600">Detect Writes</text>
+
+  <!-- Streams conditional label -->
+  <rect x="915" y="299" width="178" height="17" rx="4" fill="#FFFFFF" stroke="#86EFAC" stroke-width="0.8"/>
+  <text x="1004" y="311" text-anchor="middle" fill="#166534" font-size="9.5" font-weight="600">If EnableStreamingPipelines</text>
+
+  <!-- Audit Lambda -> Firehose Audit -->
+  <rect x="886" y="479" width="78" height="17" rx="4" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="0.8"/>
+  <text x="925" y="491" text-anchor="middle" fill="#5B21B6" font-size="9.5" font-weight="600">Log Event</text>
+
+  <!-- Firehose Audit -> S3 WORM -->
+  <rect x="880" y="644" width="90" height="17" rx="4" fill="#FFFFFF" stroke="#D9F99D" stroke-width="0.8"/>
+  <text x="925" y="656" text-anchor="middle" fill="#3F6212" font-size="9.5" font-weight="600">NDJSON Batch</text>
+
+  <!-- OMOP Lambda -> Firehose OMOP -->
+  <rect x="1044" y="479" width="78" height="17" rx="4" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="0.8"/>
+  <text x="1083" y="491" text-anchor="middle" fill="#5B21B6" font-size="9.5" font-weight="600">OMOP CDM</text>
+
+  <!-- Firehose OMOP -> S3 omop/ -->
+  <rect x="748" y="785" width="146" height="17" rx="4" fill="#FFFFFF" stroke="#D9F99D" stroke-width="0.8"/>
+  <text x="821" y="797" text-anchor="middle" fill="#3F6212" font-size="9.5" font-weight="600">GZIP NDJSON → omop/</text>
+
+  <!-- Lambda API -> CloudWatch Alarm -->
+  <rect x="945" y="121" width="142" height="17" rx="4" fill="#FFFFFF" stroke="#FBCFE8" stroke-width="0.8"/>
+  <text x="1016" y="133" text-anchor="middle" fill="#9D174D" font-size="9.5" font-weight="600">Invocations &amp; Throttles</text>
+
+  <!-- CloudWatch Alarm -> SNS -->
+  <rect x="1255" y="340" width="94" height="17" rx="4" fill="#FFFFFF" stroke="#FBCFE8" stroke-width="0.8"/>
+  <text x="1302" y="352" text-anchor="middle" fill="#9D174D" font-size="9.5" font-weight="600">&gt;2000 req / 1m</text>
+
+  <!-- SNS -> Kill Switch -->
+  <rect x="1276" y="530" width="52" height="17" rx="4" fill="#FFFFFF" stroke="#FED7AA" stroke-width="0.8"/>
+  <text x="1302" y="542" text-anchor="middle" fill="#9A3412" font-size="9.5" font-weight="600">Invoke</text>
+
+  <!-- Kill Switch -> Lambda API -->
+  <rect x="128" y="799" width="212" height="17" rx="4" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="0.9"/>
+  <text x="234" y="811" text-anchor="middle" fill="#991B1B" font-size="9.5" font-weight="700">Set Reserved Concurrency = 0</text>
+
+  <!-- ==================== NODES ==================== -->
+  <!-- Clinician -->
+  <g transform="translate(96, 186)">
+    <use href="#icon-user"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Clinician</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Browser / Reviewer</text>
+  </g>
+
+  <!-- Cognito -->
+  <g transform="translate(96, 340)">
+    <use href="#icon-cognito"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Amazon Cognito</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">User Pool (JWT)</text>
+  </g>
+
+  <!-- Lambda Function URL -->
+  <g transform="translate(290, 186)">
+    <use href="#icon-function-url"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Function URL</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">HTTPS Ingress</text>
+  </g>
+
+  <!-- Lambda API -->
+  <g transform="translate(290, 340)">
+    <use href="#icon-lambda"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">AWS Lambda — API</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Elysia · Bun 1.5 AOT</text>
+  </g>
+
+  <!-- S3 Documents -->
+  <g transform="translate(545, 230)">
+    <use href="#icon-s3"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Amazon S3</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">documents/ · scrubbed/</text>
+    <text x="0" y="72" text-anchor="middle" fill="#64748B" font-size="10">omop/</text>
+  </g>
+
+  <!-- DynamoDB -->
+  <g transform="translate(545, 426)">
+    <use href="#icon-dynamodb"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Amazon DynamoDB</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Single-Table (ElectroDB)</text>
+  </g>
+
+  <!-- EventBridge -->
+  <g transform="translate(725, 230)">
+    <use href="#icon-eventbridge"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">EventBridge</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Event Bus Rule</text>
+  </g>
+
+  <!-- SQS -->
+  <g transform="translate(725, 386)">
+    <use href="#icon-sqs"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Amazon SQS</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Annotation Queue</text>
+  </g>
+
+  <!-- DLQ -->
+  <g transform="translate(725, 545)">
+    <use href="#icon-sqs"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">SQS — DLQ</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Dead Letter Queue</text>
+  </g>
+
+  <!-- Mastra NLP Worker -->
+  <g transform="translate(545, 586)">
+    <use href="#icon-lambda"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Mastra NLP Worker</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">AWS Lambda · Node 20</text>
+  </g>
+
+  <!-- PII Scrubber -->
+  <g transform="translate(315, 586)">
+    <use href="#icon-scrubber"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">PII Scrubber</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">De-identification</text>
+  </g>
+
+  <!-- SageMaker Serverless -->
+  <g transform="translate(315, 725)">
+    <use href="#icon-sagemaker"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Amazon SageMaker</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Serverless · PyTorch (opt.)</text>
+  </g>
+
+  <!-- OMOPHub -->
+  <g transform="translate(545, 725)">
+    <use href="#icon-omop"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">OMOPHub</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Vocabulary API</text>
+  </g>
+
+  <!-- DynamoDB Streams -->
+  <g transform="translate(1004, 210)">
+    <use href="#icon-streams"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">DynamoDB Streams</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">NEW_IMAGE CDC</text>
+  </g>
+
+  <!-- Audit Stream Lambda -->
+  <g transform="translate(925, 390)">
+    <use href="#icon-lambda"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Audit Stream</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Lambda · Node 20</text>
+  </g>
+
+  <!-- OMOP Pipeline Lambda -->
+  <g transform="translate(1083, 390)">
+    <use href="#icon-lambda"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">OMOP Pipeline</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Lambda · Node 20</text>
+  </g>
+
+  <!-- Firehose Audit -->
+  <g transform="translate(925, 555)">
+    <use href="#icon-firehose"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Data Firehose</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Audit Stream</text>
+  </g>
+
+  <!-- Firehose OMOP -->
+  <g transform="translate(1083, 555)">
+    <use href="#icon-firehose"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Data Firehose</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">OMOP Data Lake</text>
+  </g>
+
+  <!-- S3 Audit WORM -->
+  <g transform="translate(925, 720)">
+    <use href="#icon-s3-worm"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">S3 Audit WORM</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Object Lock · COMPLIANCE</text>
+  </g>
+
+  <!-- CloudWatch Alarm -->
+  <g transform="translate(1302, 240)">
+    <use href="#icon-cloudwatch"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">CloudWatch Alarm</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Traffic Threshold</text>
+  </g>
+
+  <!-- SNS Topic -->
+  <g transform="translate(1302, 430)">
+    <use href="#icon-sns"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Amazon SNS</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Kill Switch Topic</text>
+  </g>
+
+  <!-- Kill Switch Lambda -->
+  <g transform="translate(1302, 620)">
+    <use href="#icon-lambda"/>
+    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">Kill Switch</text>
+    <text x="0" y="60" text-anchor="middle" fill="#64748B" font-size="10">Lambda · Node 20</text>
+  </g>
+
+  <!-- ==================== LEGEND ==================== -->
+  <rect x="24" y="844" width="1392" height="72" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <text x="44" y="866" fill="#475569" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
+
+  <g transform="translate(44, 882)">
+    <rect x="0" y="0" width="16" height="16" rx="4" fill="#ED7100"/>
+    <text x="23" y="12.5" fill="#1E293B" font-size="12" font-weight="600">Compute (Lambda)</text>
+
+    <rect x="164" y="0" width="16" height="16" rx="4" fill="#C925D1"/>
+    <text x="187" y="12.5" fill="#1E293B" font-size="12" font-weight="600">Database (DynamoDB)</text>
+
+    <rect x="352" y="0" width="16" height="16" rx="4" fill="#7AA116"/>
+    <text x="375" y="12.5" fill="#1E293B" font-size="12" font-weight="600">Storage (S3 / WORM)</text>
+
+    <rect x="530" y="0" width="16" height="16" rx="4" fill="#E7157B"/>
+    <text x="553" y="12.5" fill="#1E293B" font-size="12" font-weight="600">Integration &amp; Monitoring</text>
+
+    <rect x="736" y="0" width="16" height="16" rx="4" fill="#8C4FFF"/>
+    <text x="759" y="12.5" fill="#1E293B" font-size="12" font-weight="600">Analytics (Firehose)</text>
+
+    <rect x="910" y="0" width="16" height="16" rx="4" fill="#01A88D"/>
+    <text x="933" y="12.5" fill="#1E293B" font-size="12" font-weight="600">ML (SageMaker)</text>
+
+    <rect x="1062" y="0" width="16" height="16" rx="4" fill="#DD344C"/>
+    <text x="1085" y="12.5" fill="#1E293B" font-size="12" font-weight="600">Security (Cognito)</text>
+
+    <rect x="1226" y="0" width="16" height="16" rx="4" fill="#475569"/>
+    <text x="1249" y="12.5" fill="#1E293B" font-size="12" font-weight="600">External / Internal</text>
+  </g>
+</svg>
