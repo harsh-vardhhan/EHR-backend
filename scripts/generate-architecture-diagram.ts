@@ -18,6 +18,8 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 
 const ROOT_DIR = path.resolve(import.meta.dir, '..');
+const OUTPUT_LIGHT_PATH = path.join(ROOT_DIR, 'docs', 'aws-architecture-light.svg');
+const OUTPUT_DARK_PATH = path.join(ROOT_DIR, 'docs', 'aws-architecture-dark.svg');
 const OUTPUT_PATH = path.join(ROOT_DIR, 'docs', 'aws-architecture.svg');
 const CACHE_DIR = path.join(os.tmpdir(), 'ehr-aws-icons-cache');
 
@@ -519,90 +521,82 @@ async function generate() {
     )
     .join('\n');
 
-  const groupsSvg = GROUPS.map(
-    (g, idx) => `  <rect class="group-rect-${idx}" x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="12" fill="${g.fill}"${g.fillOpacity ? ` fill-opacity="${g.fillOpacity}"` : ''} stroke="${g.stroke}" stroke-width="1.8" stroke-dasharray="7 5"/>
-  <rect class="group-badge-${idx}" x="${g.x + 16}" y="${g.y + 10}" width="${g.badgeWidth}" height="26" rx="6" fill="${g.badgeFill}"/>
-  <text class="group-title-${idx}" x="${g.x + 28}" y="${g.y + 27}" fill="${g.textColor}" font-size="12.5" font-weight="700" letter-spacing="0.2">${escapeXml(g.title)}</text>`,
-  ).join('\n\n');
+  function buildSvg(mode: 'light' | 'dark'): string {
+    const isDark = mode === 'dark';
+    const canvasFill = isDark ? '#0D1117' : '#FFFFFF';
+    const canvasStroke = isDark ? '#30363D' : '#E2E8F0';
+    const titleFill = isDark ? '#E6EDF3' : '#0F172A';
+    const subFill = isDark ? '#8B949E' : '#64748B';
+    const nodeTitleFill = isDark ? '#E6EDF3' : '#0F172A';
+    const nodeSubFill = isDark ? '#9CA3AF' : '#64748B';
+    const legendFill = isDark ? '#161B22' : '#F8FAFC';
+    const legendStroke = isDark ? '#30363D' : '#E2E8F0';
+    const legendTitleFill = isDark ? '#8B949E' : '#475569';
+    const legendTextFill = isDark ? '#E6EDF3' : '#1E293B';
+    const userBgFill = isDark ? '#21262D' : '#F1F5F9';
+    const userBgStroke = isDark ? '#484F58' : '#CBD5E1';
 
-  const pathsSvg = EDGES.map(
-    (e) =>
-      `  <path d="${e.d}" fill="none" stroke="${e.stroke}" stroke-width="${e.width ?? 2}"${e.dashed ? ` stroke-dasharray="${e.dashed}"` : ''} marker-end="url(#${e.marker})"/>`,
-  ).join('\n');
+    const darkGroups = [
+      { fill: '#161B22', fillOpacity: 1, stroke: '#30363D', badgeFill: '#21262D', textColor: '#E6EDF3' },
+      { fill: '#0F2318', fillOpacity: 0.75, stroke: '#238636', badgeFill: '#123320', textColor: '#7EE787' },
+      { fill: '#2A1215', fillOpacity: 0.75, stroke: '#DA3633', badgeFill: '#3D161A', textColor: '#FFA198' },
+    ];
 
-  const labelsSvg = EDGES.filter((e) => e.label)
-    .map(({ label: l }) => {
-      if (!l) return '';
-      const isAlert = l.fill === '#FEF2F2';
-      return `  <rect class="${isAlert ? 'edge-label-alert-bg' : 'edge-label-bg'}" x="${l.x}" y="${l.y}" width="${l.w}" height="17" rx="4" fill="${l.fill ?? '#FFFFFF'}" stroke="${l.stroke}" stroke-width="0.8"/>
-  <text class="${isAlert ? 'edge-label-alert-text' : 'edge-label-text'}" x="${l.x + l.w / 2}" y="${l.y + 12}" text-anchor="middle" fill="${l.color}" font-size="9.5" font-weight="${l.bold ? '700' : '600'}">${escapeXml(l.text)}</text>`;
-    })
-    .join('\n');
+    const groupsSvg = GROUPS.map((g, idx) => {
+      const palette = isDark ? darkGroups[idx] : g;
+      const opacityAttr =
+        'fillOpacity' in palette && palette.fillOpacity !== undefined
+          ? ` fill-opacity="${palette.fillOpacity}"`
+          : '';
+      return `  <rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="12" fill="${palette.fill}"${opacityAttr} stroke="${palette.stroke}" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <rect x="${g.x + 16}" y="${g.y + 10}" width="${g.badgeWidth}" height="26" rx="6" fill="${palette.badgeFill}"/>
+  <text x="${g.x + 28}" y="${g.y + 27}" fill="${palette.textColor}" font-size="12.5" font-weight="700" letter-spacing="0.2">${escapeXml(g.title)}</text>`;
+    }).join('\n\n');
 
-  const nodesSvg = NODES.map((n) => {
-    const subLines = n.lines
-      .map(
-        (line, i) =>
-          `    <text class="node-sub" x="0" y="${60 + i * 12}" text-anchor="middle" font-size="10">${escapeXml(line)}</text>`,
-      )
+    const pathsSvg = EDGES.map(
+      (e) =>
+        `  <path d="${e.d}" fill="none" stroke="${e.stroke}" stroke-width="${e.width ?? 2}"${e.dashed ? ` stroke-dasharray="${e.dashed}"` : ''} marker-end="url(#${e.marker})"/>`,
+    ).join('\n');
+
+    const labelsSvg = EDGES.filter((e) => e.label)
+      .map(({ label: l }) => {
+        if (!l) return '';
+        const isAlert = l.fill === '#FEF2F2';
+        const fill = isDark ? (isAlert ? '#3D161A' : '#161B22') : (l.fill ?? '#FFFFFF');
+        const stroke = isDark ? (isAlert ? '#F85149' : '#484F58') : l.stroke;
+        const color = isDark ? (isAlert ? '#FFA198' : '#E6EDF3') : l.color;
+        return `  <rect x="${l.x}" y="${l.y}" width="${l.w}" height="17" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/>
+  <text x="${l.x + l.w / 2}" y="${l.y + 12}" text-anchor="middle" fill="${color}" font-size="9.5" font-weight="${l.bold ? '700' : '600'}">${escapeXml(l.text)}</text>`;
+      })
       .join('\n');
-    return `  <g transform="translate(${n.x}, ${n.y})">
+
+    const nodesSvg = NODES.map((n) => {
+      const subLines = n.lines
+        .map(
+          (line, i) =>
+            `    <text x="0" y="${60 + i * 12}" text-anchor="middle" fill="${nodeSubFill}" font-size="10">${escapeXml(line)}</text>`,
+        )
+        .join('\n');
+      return `  <g transform="translate(${n.x}, ${n.y})">
     <use href="#${n.icon}"/>
-    <text class="node-title" x="0" y="46" text-anchor="middle" font-size="12" font-weight="700">${escapeXml(n.title)}</text>
+    <text x="0" y="46" text-anchor="middle" fill="${nodeTitleFill}" font-size="12" font-weight="700">${escapeXml(n.title)}</text>
 ${subLines}
   </g>`;
-  }).join('\n\n');
+    }).join('\n\n');
 
-  const legendSvg = LEGEND.map(
-    (item) => `    <rect x="${item.x}" y="0" width="16" height="16" rx="4" fill="${item.color}"/>
-    <text class="legend-text" x="${item.x + 23}" y="12.5" font-size="12" font-weight="600">${escapeXml(item.label)}</text>`,
-  ).join('\n');
+    const legendSvg = LEGEND.map(
+      (item) => `    <rect x="${item.x}" y="0" width="16" height="16" rx="4" fill="${item.color}"/>
+    <text x="${item.x + 23}" y="12.5" fill="${legendTextFill}" font-size="12" font-weight="600">${escapeXml(item.label)}</text>`,
+    ).join('\n');
 
-  const svg = `<!-- Generated by scripts/generate-architecture-diagram.ts — do not edit manually. -->
+    return `<!-- Generated by scripts/generate-architecture-diagram.ts (${mode} mode) — do not edit manually. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1054" width="1440" height="1054" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <style>
-    .canvas-bg { fill: #FFFFFF; stroke: #E2E8F0; }
-    .title-text { fill: #0F172A; }
-    .subtitle-text { fill: #64748B; }
-    .node-title { fill: #0F172A; }
-    .node-sub { fill: #64748B; }
-    .legend-bg { fill: #F8FAFC; stroke: #E2E8F0; }
-    .legend-title { fill: #475569; }
-    .legend-text { fill: #1E293B; }
-    .user-icon-bg { fill: #F1F5F9; stroke: #CBD5E1; }
-
-    @media (prefers-color-scheme: dark) {
-      .canvas-bg { fill: #0D1117; stroke: #30363D; }
-      .title-text { fill: #E6EDF3; }
-      .subtitle-text { fill: #8B949E; }
-      .node-title { fill: #E6EDF3; }
-      .node-sub { fill: #9CA3AF; }
-      .legend-bg { fill: #161B22; stroke: #30363D; }
-      .legend-title { fill: #8B949E; }
-      .legend-text { fill: #E6EDF3; }
-      .user-icon-bg { fill: #21262D; stroke: #484F58; }
-
-      .group-rect-0 { fill: #161B22; stroke: #30363D; }
-      .group-badge-0 { fill: #21262D; }
-      .group-title-0 { fill: #E6EDF3; }
-
-      .group-rect-1 { fill: #0F2318; fill-opacity: 0.75; stroke: #238636; }
-      .group-badge-1 { fill: #123320; }
-      .group-title-1 { fill: #7EE787; }
-
-      .group-rect-2 { fill: #2A1215; fill-opacity: 0.75; stroke: #DA3633; }
-      .group-badge-2 { fill: #3D161A; }
-      .group-title-2 { fill: #FFA198; }
-
-      .edge-label-bg { fill: #161B22; stroke: #484F58; }
-      .edge-label-text { fill: #E6EDF3; }
-      .edge-label-alert-bg { fill: #3D161A; stroke: #F85149; }
-      .edge-label-alert-text { fill: #FFA198; }
-    }
+    .user-icon-bg { fill: ${userBgFill}; stroke: ${userBgStroke}; }
   </style>
   <defs>
     <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.18"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="${isDark ? '0.45' : '0.14'}"/>
     </filter>
 ${markers}
 
@@ -614,11 +608,11 @@ ${CUSTOM_ICONS}
   </defs>
 
   <!-- Canvas -->
-  <rect class="canvas-bg" x="0" y="0" width="1440" height="1054" rx="14" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1440" height="1054" rx="14" fill="${canvasFill}" stroke="${canvasStroke}" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text class="title-text" x="28" y="42" font-size="22" font-weight="700" letter-spacing="-0.3">EHR Annotation Platform — AWS Serverless Architecture</text>
-  <text class="subtitle-text" x="28" y="63" font-size="13">Event-driven clinical NLP ingestion, HIPAA-aligned PII scrubbing, DynamoDB single-table storage, WORM audit trail &amp; DoW circuit breaker</text>
+  <text x="28" y="42" fill="${titleFill}" font-size="22" font-weight="700" letter-spacing="-0.3">EHR Annotation Platform — AWS Serverless Architecture</text>
+  <text x="28" y="63" fill="${subFill}" font-size="13">Event-driven clinical NLP ingestion, HIPAA-aligned PII scrubbing, DynamoDB single-table storage, WORM audit trail &amp; DoW circuit breaker</text>
 
   <!-- Groups -->
 ${groupsSvg}
@@ -633,17 +627,25 @@ ${labelsSvg}
 ${nodesSvg}
 
   <!-- Legend -->
-  <rect class="legend-bg" x="24" y="958" width="1392" height="72" rx="10" stroke-width="1.2"/>
-  <text class="legend-title" x="44" y="980" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
+  <rect x="24" y="958" width="1392" height="72" rx="10" fill="${legendFill}" stroke="${legendStroke}" stroke-width="1.2"/>
+  <text x="44" y="980" fill="${legendTitleFill}" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
   <g transform="translate(44, 996)">
 ${legendSvg}
   </g>
 </svg>
 `;
+  }
+
+  const lightSvg = buildSvg('light');
+  const darkSvg = buildSvg('dark');
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
-  fs.writeFileSync(OUTPUT_PATH, svg, 'utf8');
-  console.log(`Generated ${path.relative(ROOT_DIR, OUTPUT_PATH)} (${svg.length} bytes, ${Object.keys(OFFICIAL_AWS_ICONS).length} official AWS icons)`);
+  fs.writeFileSync(OUTPUT_LIGHT_PATH, lightSvg, 'utf8');
+  fs.writeFileSync(OUTPUT_DARK_PATH, darkSvg, 'utf8');
+  fs.writeFileSync(OUTPUT_PATH, lightSvg, 'utf8');
+  console.log(
+    `Generated light (${lightSvg.length}B), dark (${darkSvg.length}B), and default aws-architecture.svg (${Object.keys(OFFICIAL_AWS_ICONS).length} official AWS icons)`,
+  );
 }
 
 await generate();

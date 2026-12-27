@@ -43,7 +43,11 @@ graph TD
 
 Infrastructure is defined in [template.yaml](template.yaml) (AWS SAM) with `DeletionPolicy: Retain` on stateful resources, 14-day CloudWatch log retention, S3 incomplete-multipart lifecycle rules, and OIDC-based CI/CD deployments.
 
-![EHR Annotation Platform AWS Serverless Architecture](docs/aws-architecture.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/aws-architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/aws-architecture-light.svg">
+  <img alt="EHR Annotation Platform AWS Serverless Architecture" src="docs/aws-architecture-light.svg">
+</picture>
 
 ## Compliance Workflow
 
