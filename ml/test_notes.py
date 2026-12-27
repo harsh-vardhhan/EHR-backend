@@ -4,7 +4,7 @@ import os
 from gliner import GLiNER
 
 
-def test_notes():
+def test_notes() -> None:
     # Path to notes.json
     notes_path = os.path.join(
         os.path.dirname(__file__),

@@ -23,7 +23,7 @@ print("Local ML model loaded successfully!")
 
 
 class SageMakerMockHandler(BaseHTTPRequestHandler):
-    def do_POST(self):
+    def do_POST(self) -> None:
         if self.path in ["/invocations", "/"]:
             content_length = int(self.headers["Content-Length"])
             post_data = self.rfile.read(content_length)
@@ -53,7 +53,7 @@ class SageMakerMockHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
 
-def run(port=5000):
+def run(port: int = 5000) -> None:
     server_address = ("", port)
     httpd = HTTPServer(server_address, SageMakerMockHandler)
     print(f"Starting local ML inference server on port {port}...")

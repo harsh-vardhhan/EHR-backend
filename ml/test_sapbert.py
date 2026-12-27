@@ -254,7 +254,7 @@ GENERAL_VOCABULARY = [
 ]
 
 
-def main():
+def main() -> None:
     print("🚀 Starting Offline SapBERT Concept Resolution Test...")
 
     # 1. Load Notes
@@ -284,7 +284,7 @@ def main():
     sapbert_model.eval()
 
     # Define helper to compute embeddings
-    def get_sapbert_embedding(text):
+    def get_sapbert_embedding(text: str) -> torch.Tensor:
         inputs = sapbert_tokenizer(
             text, return_tensors="pt", padding=True, truncation=True
         )

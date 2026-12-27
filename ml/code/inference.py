@@ -1,5 +1,6 @@
 import os
 import re
+from typing import Any
 
 import torch
 from assertion import classify_assertion_status
@@ -9,7 +10,7 @@ from reranker import resolve_concepts
 from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
 
 
-def model_fn(model_dir, context=None):
+def model_fn(model_dir: str, context: Any = None) -> dict[str, Any]:
     print(f"model_dir path: {model_dir}")
     try:
         print("Contents of model_dir:", os.listdir(model_dir))
@@ -90,7 +91,10 @@ def model_fn(model_dir, context=None):
     }
 
 
-def predict_fn(data, model_dict):
+def predict_fn(
+    data: dict[str, Any] | str,
+    model_dict: dict[str, Any],
+) -> dict[str, Any]:
     model = model_dict["gliner"]  # Generalist relation model
     biomed_model = model_dict["biomed_gliner"]  # Biomedical model
     assertion_tokenizer = model_dict["assertion_tokenizer"]

@@ -9,12 +9,12 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "code"))
 from inference import model_fn, predict_fn
 
 
-def get_memory_usage_mb():
+def get_memory_usage_mb() -> float:
     maxrss_bytes = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return maxrss_bytes / 1024 / 1024
 
 
-def test_notes_pytorch():
+def test_notes_pytorch() -> None:
     print(f"1. Baseline memory usage: {get_memory_usage_mb():.2f} MB")
 
     notes_path = os.path.join(

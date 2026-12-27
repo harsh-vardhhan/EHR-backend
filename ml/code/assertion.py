@@ -1,9 +1,16 @@
+from typing import Any
+
 import torch
 
 
-def classify_assertion_status(text, entities, assertion_model, assertion_tokenizer):
-    negated_spans = set()
-    possible_spans = set()
+def classify_assertion_status(
+    text: str,
+    entities: list[dict[str, Any]],
+    assertion_model: Any,
+    assertion_tokenizer: Any,
+) -> tuple[set[tuple[int, int]], set[tuple[int, int]]]:
+    negated_spans: set[tuple[int, int]] = set()
+    possible_spans: set[tuple[int, int]] = set()
 
     for ent in entities:
         start = ent["start"]
