@@ -32,12 +32,31 @@ def build_relex() -> str:
         "added_tokens.json",
         "config.json",
         "gliner_config.json",
-        "model.safetensors",
         "special_tokens_map.json",
         "spm.model",
         "tokenizer.json",
         "tokenizer_config.json",
     ]
+
+    bin_path = os.path.join(MODEL_DIR, "pytorch_model.bin")
+    safetensors_path = os.path.join(MODEL_DIR, "model.safetensors")
+    temp_bin_path = os.path.join(DIST_DIR, "relex_pytorch_model.bin")
+
+    if os.path.exists(bin_path):
+        weight_file = bin_path
+    elif os.path.exists(safetensors_path):
+        import torch
+        from safetensors.torch import load_file
+
+        print("  Converting model.safetensors -> pytorch_model.bin (gliner 0.2.8)...")
+        state_dict = load_file(safetensors_path)
+        torch.save(state_dict, temp_bin_path)
+        weight_file = temp_bin_path
+    else:
+        raise FileNotFoundError(
+            "Neither pytorch_model.bin nor model.safetensors found in ml/model/"
+        )
+
     with tarfile.open(out_path, "w:gz") as tar:
         tar.add(
             os.path.join(ENDPOINTS_DIR, "relex", "inference.py"),
@@ -47,15 +66,23 @@ def build_relex() -> str:
             os.path.join(CODE_DIR, "requirements.txt"),
             arcname="code/requirements.txt",
         )
+        tar.add(weight_file, arcname="model/pytorch_model.bin")
         for fname in root_files:
             fpath = os.path.join(MODEL_DIR, fname)
             if os.path.exists(fpath):
                 tar.add(fpath, arcname=f"model/{fname}")
+
+    if os.path.exists(temp_bin_path):
+        os.remove(temp_bin_path)
+
     return out_path
 
 
 def build_postprocess() -> str:
     out_path = os.path.join(DIST_DIR, "clinical-postprocess.tar.gz")
+    assertion_dir = os.path.join(MODEL_DIR, "assertion")
+    assertion_keep = ["config.json", "vocab.txt", "quantized_assertion_model.pt"]
+
     with tarfile.open(out_path, "w:gz") as tar:
         tar.add(
             os.path.join(ENDPOINTS_DIR, "postprocess", "inference.py"),
@@ -68,7 +95,10 @@ def build_postprocess() -> str:
             "requirements.txt",
         ]:
             tar.add(os.path.join(CODE_DIR, helper), arcname=f"code/{helper}")
-        tar.add(os.path.join(MODEL_DIR, "assertion"), arcname="model/assertion")
+        for fname in assertion_keep:
+            fpath = os.path.join(assertion_dir, fname)
+            if os.path.exists(fpath):
+                tar.add(fpath, arcname=f"model/assertion/{fname}")
         tar.add(os.path.join(MODEL_DIR, "sapbert"), arcname="model/sapbert")
     return out_path
 
