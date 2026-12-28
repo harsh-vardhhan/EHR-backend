@@ -1,3 +1,2 @@
 gliner==0.2.27
-transformers
-torch
+transformers==4.48.0
