@@ -31,9 +31,18 @@ Parameters:
     Type: String
     NoEcho: true
     Description: OMOPHub API Key
-  SageMakerModelDataUrl:
+  BiomedNerModelDataUrl:
     Type: String
-    Description: S3 URI of the packaged model.tar.gz containing custom inference code
+    Default: ""
+    Description: S3 URI of the gliner-biomed-ner model.tar.gz artifact
+  RelexModelDataUrl:
+    Type: String
+    Default: ""
+    Description: S3 URI of the gliner-relex model.tar.gz artifact
+  PostprocessModelDataUrl:
+    Type: String
+    Default: ""
+    Description: S3 URI of the clinical-postprocess (AssertionBERT + SapBERT) model.tar.gz artifact
   DeploySageMaker:
     Type: String
     Default: "false"
@@ -101,30 +110,20 @@ Resources:
       DockerContext: .
       Dockerfile: Dockerfile
 
-  EhrAnnotationWorkerFunction:
+  EhrIngestStepFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: .
-      Handler: packages/workers/src/worker.handler
+      Handler: packages/workers/src/steps/ingest.handler
       Runtime: nodejs20.x
-      Timeout: 120
-      ReservedConcurrentExecutions: 2 # Hard cap on LLM parallel processing
-      Events:
-        SQSEvent:
-          Type: SQS
-          Properties:
-            Queue: !GetAtt EhrAnnotationQueue.Arn
-            BatchSize: 5
-            FunctionResponseTypes:
-              - ReportBatchItemFailures
+      Timeout: 30
+      MemorySize: 256
       Environment:
         Variables:
           EHR_TABLE_NAME: !Ref EhrTableName
           DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
-          OMOPHUB_API_KEY: !Ref OmopHubApiKey
-          SAGEMAKER_ENDPOINT_NAME: !If [ ShouldDeploySageMaker, !GetAtt SageMakerEndpoint.EndpointName, "gliner-relex-endpoint" ]
       Policies:
-        - S3CrudPolicy:
+        - S3ReadPolicy:
             BucketName: !Ref DocumentsBucketName
         - DynamoDBCrudPolicy:
             TableName: !Ref EhrTableName
@@ -132,12 +131,7 @@ Resources:
             - Effect: Allow
               Action:
                 - dynamodb:Query
-                - dynamodb:Scan
               Resource: !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EhrTableName}/index/*"
-            - Effect: Allow
-              Action:
-                - sagemaker:InvokeEndpoint
-              Resource: "*"
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
@@ -145,42 +139,352 @@ Resources:
         Target: "node20"
         Sourcemap: true
         EntryPoints:
-          - packages/workers/src/worker.ts
+          - packages/workers/src/steps/ingest.ts
         External:
           - "@aws-sdk/*"
 
-  EhrAnnotationQueue:
-    Type: AWS::SQS::Queue
+  EhrScrubPiiStepFunction:
+    Type: AWS::Serverless::Function
     Properties:
-      VisibilityTimeout: 720
-      RedrivePolicy:
-        deadLetterTargetArn: !GetAtt EhrAnnotationDLQ.Arn
-        maxReceiveCount: 3
+      CodeUri: .
+      Handler: packages/workers/src/steps/scrub-pii.handler
+      Runtime: nodejs20.x
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
+          SAGEMAKER_ENDPOINT_NAME: gliner-biomed-ner-endpoint
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref DocumentsBucketName
+        - S3WritePolicy:
+            BucketName: !Ref DocumentsBucketName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sagemaker:InvokeEndpoint
+              Resource: !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/gliner-biomed-ner-endpoint"
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: "node20"
+        Sourcemap: true
+        EntryPoints:
+          - packages/workers/src/steps/scrub-pii.ts
+        External:
+          - "@aws-sdk/*"
+
+  EhrSaveAnnotationsStepFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: packages/workers/src/steps/save-annotations.handler
+      Runtime: nodejs20.x
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          EHR_TABLE_NAME: !Ref EhrTableName
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EhrTableName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource: !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EhrTableName}/index/*"
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: "node20"
+        Sourcemap: true
+        EntryPoints:
+          - packages/workers/src/steps/save-annotations.ts
+        External:
+          - "@aws-sdk/*"
 
   EhrAnnotationDLQ:
     Type: AWS::SQS::Queue
-
-  EhrAnnotationQueuePolicy:
-    Type: AWS::SQS::QueuePolicy
     Properties:
-      Queues:
-        - !Ref EhrAnnotationQueue
-      PolicyDocument:
+      MessageRetentionPeriod: 1209600 # 14 days
+
+  EhrDlqAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "EhrDlqAlertTopic-${AWS::StackName}"
+      Subscription:
+        - Endpoint: !Ref NotificationEmail
+          Protocol: email
+
+  EhrDlqAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "Alerts when any clinical pipeline execution fails into EhrAnnotationDLQ"
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt EhrAnnotationDLQ.QueueName
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref EhrDlqAlertTopic
+
+  EhrStateMachineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: EhrPipelineExecutionPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource:
+                  - !GetAtt EhrIngestStepFunction.Arn
+                  - !GetAtt EhrScrubPiiStepFunction.Arn
+                  - !GetAtt EhrSaveAnnotationsStepFunction.Arn
+              - Effect: Allow
+                Action:
+                  - sagemaker:InvokeEndpoint
+                Resource:
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/gliner-biomed-ner-endpoint"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/gliner-relex-endpoint"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/clinical-postprocess-endpoint"
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !GetAtt EhrAnnotationDLQ.Arn
+
+  EhrClinicalPipelineStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub "${AWS::StackName}-ClinicalPipeline"
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt EhrStateMachineRole.Arn
+      DefinitionString: !Sub
+        - |
+          {
+            "Comment": "Clinical Note NLP Pipeline (Ingest -> Scrub -> Biomed NER -> ReLex -> Assertion/SapBERT -> Save)",
+            "StartAt": "IngestDocument",
+            "States": {
+              "IngestDocument": {
+                "Type": "Task",
+                "Resource": "${IngestArn}",
+                "ResultPath": "$.ingest",
+                "Retry": [
+                  { "ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2.0 }
+                ],
+                "Catch": [
+                  { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
+                ],
+                "Next": "CheckDuplicate"
+              },
+              "CheckDuplicate": {
+                "Type": "Choice",
+                "Choices": [
+                  { "Variable": "$.ingest.isDuplicate", "BooleanEquals": true, "Next": "SkipDuplicate" }
+                ],
+                "Default": "ScrubPii"
+              },
+              "SkipDuplicate": {
+                "Type": "Succeed"
+              },
+              "ScrubPii": {
+                "Type": "Task",
+                "Resource": "${ScrubArn}",
+                "Parameters": {
+                  "documentId.$": "$.ingest.documentId",
+                  "bucket.$": "$.ingest.bucket",
+                  "key.$": "$.ingest.key"
+                },
+                "ResultPath": "$.scrub",
+                "Retry": [
+                  { "ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2.0 }
+                ],
+                "Catch": [
+                  { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
+                ],
+                "Next": "PrepareNerRequest"
+              },
+              "PrepareNerRequest": {
+                "Type": "Pass",
+                "Parameters": {
+                  "text.$": "$.scrub.scrubbedText"
+                },
+                "ResultPath": "$.nerInput",
+                "Next": "InvokeBiomedNer"
+              },
+              "InvokeBiomedNer": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::aws-sdk:sagemakerruntime:invokeEndpoint",
+                "Parameters": {
+                  "EndpointName": "gliner-biomed-ner-endpoint",
+                  "ContentType": "application/json",
+                  "Body.$": "States.JsonToString($.nerInput)"
+                },
+                "ResultPath": "$.ner",
+                "Retry": [
+                  { "ErrorEquals": ["SageMakerRuntime.SageMakerRuntimeException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
+                ],
+                "Catch": [
+                  { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
+                ],
+                "Next": "ParseNerBody"
+              },
+              "ParseNerBody": {
+                "Type": "Pass",
+                "Parameters": {
+                  "parsed.$": "States.StringToJson($.ner.Body)"
+                },
+                "ResultPath": "$.nerParsed",
+                "Next": "PrepareRelexRequest"
+              },
+              "PrepareRelexRequest": {
+                "Type": "Pass",
+                "Parameters": {
+                  "text.$": "$.scrub.scrubbedText"
+                },
+                "ResultPath": "$.relexInput",
+                "Next": "InvokeRelex"
+              },
+              "InvokeRelex": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::aws-sdk:sagemakerruntime:invokeEndpoint",
+                "Parameters": {
+                  "EndpointName": "gliner-relex-endpoint",
+                  "ContentType": "application/json",
+                  "Body.$": "States.JsonToString($.relexInput)"
+                },
+                "ResultPath": "$.relex",
+                "Retry": [
+                  { "ErrorEquals": ["SageMakerRuntime.SageMakerRuntimeException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
+                ],
+                "Catch": [
+                  { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
+                ],
+                "Next": "ParseRelexBody"
+              },
+              "ParseRelexBody": {
+                "Type": "Pass",
+                "Parameters": {
+                  "parsed.$": "States.StringToJson($.relex.Body)"
+                },
+                "ResultPath": "$.relexParsed",
+                "Next": "PreparePostprocessRequest"
+              },
+              "PreparePostprocessRequest": {
+                "Type": "Pass",
+                "Parameters": {
+                  "text.$": "$.scrub.scrubbedText",
+                  "entities.$": "$.nerParsed.parsed.entities",
+                  "raw_relations.$": "$.relexParsed.parsed.raw_relations"
+                },
+                "ResultPath": "$.postprocessInput",
+                "Next": "InvokePostprocess"
+              },
+              "InvokePostprocess": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::aws-sdk:sagemakerruntime:invokeEndpoint",
+                "Parameters": {
+                  "EndpointName": "clinical-postprocess-endpoint",
+                  "ContentType": "application/json",
+                  "Body.$": "States.JsonToString($.postprocessInput)"
+                },
+                "ResultPath": "$.postprocess",
+                "Retry": [
+                  { "ErrorEquals": ["SageMakerRuntime.SageMakerRuntimeException", "States.TaskFailed"], "IntervalSeconds": 5, "MaxAttempts": 3, "BackoffRate": 2.0 }
+                ],
+                "Catch": [
+                  { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
+                ],
+                "Next": "ParsePostprocessBody"
+              },
+              "ParsePostprocessBody": {
+                "Type": "Pass",
+                "Parameters": {
+                  "parsed.$": "States.StringToJson($.postprocess.Body)"
+                },
+                "ResultPath": "$.postprocessParsed",
+                "Next": "SaveAnnotations"
+              },
+              "SaveAnnotations": {
+                "Type": "Task",
+                "Resource": "${SaveArn}",
+                "Parameters": {
+                  "documentId.$": "$.ingest.documentId",
+                  "entities.$": "$.postprocessParsed.parsed.entities",
+                  "relations.$": "$.postprocessParsed.parsed.relations"
+                },
+                "ResultPath": "$.save",
+                "Retry": [
+                  { "ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2.0 }
+                ],
+                "Catch": [
+                  { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "SendToDLQ" }
+                ],
+                "End": true
+              },
+              "SendToDLQ": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::sqs:sendMessage",
+                "Parameters": {
+                  "QueueUrl": "${DlqUrl}",
+                  "MessageBody.$": "States.JsonToString($)"
+                },
+                "Next": "PipelineFailed"
+              },
+              "PipelineFailed": {
+                "Type": "Fail",
+                "Error": "ClinicalPipelineFailed",
+                "Cause": "One or more clinical NLP pipeline steps failed and the payload was sent to EhrAnnotationDLQ."
+              }
+            }
+          }
+        - IngestArn: !GetAtt EhrIngestStepFunction.Arn
+          ScrubArn: !GetAtt EhrScrubPiiStepFunction.Arn
+          SaveArn: !GetAtt EhrSaveAnnotationsStepFunction.Arn
+          DlqUrl: !Ref EhrAnnotationDLQ
+
+  EhrEventBridgeToSfnRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
             Principal:
               Service: events.amazonaws.com
-            Action: sqs:SendMessage
-            Resource: !GetAtt EhrAnnotationQueue.Arn
-            Condition:
-              ArnEquals:
-                aws:SourceArn: !GetAtt EhrAnnotationBusRule.Arn
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: StartPipelineExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - states:StartExecution
+                Resource: !GetAtt EhrClinicalPipelineStateMachine.Arn
 
   EhrAnnotationBusRule:
     Type: AWS::Events::Rule
     Properties:
-      Description: "Routes S3 ObjectCreated events to the Annotation Queue"
+      Description: "Routes S3 ObjectCreated (.txt) events under documents/ to the Clinical Pipeline State Machine"
       EventPattern:
         source:
           - aws.s3
@@ -192,11 +496,12 @@ Resources:
               - !Ref DocumentsBucketName
           object:
             key:
-              - prefix: "documents/"
+              - wildcard: "documents/*.txt"
       State: ENABLED
       Targets:
-        - Arn: !GetAtt EhrAnnotationQueue.Arn
-          Id: "EhrAnnotationQueueTarget"
+        - Arn: !GetAtt EhrClinicalPipelineStateMachine.Arn
+          RoleArn: !GetAtt EhrEventBridgeToSfnRole.Arn
+          Id: "EhrClinicalPipelineTarget"
 
   EhrTable:
     Type: AWS::DynamoDB::Table
@@ -494,6 +799,37 @@ Resources:
         - arn:aws:iam::aws:policy/AmazonSageMakerFullAccess
         - arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess
 
+  BiomedNerModel:
+    Type: AWS::SageMaker::Model
+    Condition: ShouldDeploySageMaker
+    Properties:
+      ExecutionRoleArn: !GetAtt SageMakerExecutionRole.Arn
+      PrimaryContainer:
+        Image: !Sub "763104351884.dkr.ecr.${AWS::Region}.amazonaws.com/huggingface-pytorch-inference:2.3.0-transformers4.48.0-cpu-py311-ubuntu22.04"
+        ModelDataUrl: !Ref BiomedNerModelDataUrl
+        Environment:
+          SAGEMAKER_PROGRAM: "inference.py"
+          SAGEMAKER_SUBMIT_DIRECTORY: !Ref BiomedNerModelDataUrl
+          SAGEMAKER_MODEL_SERVER_WORKERS: "1"
+
+  BiomedNerEndpointConfig:
+    Type: AWS::SageMaker::EndpointConfig
+    Condition: ShouldDeploySageMaker
+    Properties:
+      ProductionVariants:
+        - VariantName: AllTraffic
+          ModelName: !GetAtt BiomedNerModel.ModelName
+          ServerlessConfig:
+            MemorySizeInMB: 3072
+            MaxConcurrency: 1
+
+  BiomedNerEndpoint:
+    Type: AWS::SageMaker::Endpoint
+    Condition: ShouldDeploySageMaker
+    Properties:
+      EndpointName: gliner-biomed-ner-endpoint
+      EndpointConfigName: !GetAtt BiomedNerEndpointConfig.EndpointConfigName
+
   SageMakerModel:
     Type: AWS::SageMaker::Model
     Condition: ShouldDeploySageMaker
@@ -501,12 +837,10 @@ Resources:
       ExecutionRoleArn: !GetAtt SageMakerExecutionRole.Arn
       PrimaryContainer:
         Image: !Sub "763104351884.dkr.ecr.${AWS::Region}.amazonaws.com/huggingface-pytorch-inference:2.3.0-transformers4.48.0-cpu-py311-ubuntu22.04"
-        ModelDataUrl: !Ref SageMakerModelDataUrl
+        ModelDataUrl: !Ref RelexModelDataUrl
         Environment:
-          HF_MODEL_ID: "knowledgator/gliner-relex-base-v1.0"
           SAGEMAKER_PROGRAM: "inference.py"
-          SAGEMAKER_SUBMIT_DIRECTORY: !Ref SageMakerModelDataUrl
-          MODEL_VERSION: "1.0.8"
+          SAGEMAKER_SUBMIT_DIRECTORY: !Ref RelexModelDataUrl
           SAGEMAKER_MODEL_SERVER_WORKERS: "1"
 
   SageMakerEndpointConfig:
@@ -526,6 +860,38 @@ Resources:
     Properties:
       EndpointName: gliner-relex-endpoint
       EndpointConfigName: !GetAtt SageMakerEndpointConfig.EndpointConfigName
+
+  PostprocessModel:
+    Type: AWS::SageMaker::Model
+    Condition: ShouldDeploySageMaker
+    Properties:
+      ExecutionRoleArn: !GetAtt SageMakerExecutionRole.Arn
+      PrimaryContainer:
+        Image: !Sub "763104351884.dkr.ecr.${AWS::Region}.amazonaws.com/huggingface-pytorch-inference:2.3.0-transformers4.48.0-cpu-py311-ubuntu22.04"
+        ModelDataUrl: !Ref PostprocessModelDataUrl
+        Environment:
+          SAGEMAKER_PROGRAM: "inference.py"
+          SAGEMAKER_SUBMIT_DIRECTORY: !Ref PostprocessModelDataUrl
+          OMOPHUB_API_KEY: !Ref OmopHubApiKey
+          SAGEMAKER_MODEL_SERVER_WORKERS: "1"
+
+  PostprocessEndpointConfig:
+    Type: AWS::SageMaker::EndpointConfig
+    Condition: ShouldDeploySageMaker
+    Properties:
+      ProductionVariants:
+        - VariantName: AllTraffic
+          ModelName: !GetAtt PostprocessModel.ModelName
+          ServerlessConfig:
+            MemorySizeInMB: 2048
+            MaxConcurrency: 1
+
+  PostprocessEndpoint:
+    Type: AWS::SageMaker::Endpoint
+    Condition: ShouldDeploySageMaker
+    Properties:
+      EndpointName: clinical-postprocess-endpoint
+      EndpointConfigName: !GetAtt PostprocessEndpointConfig.EndpointConfigName
   EhrOmopFirehoseRole:
     Type: AWS::IAM::Role
     Properties:
@@ -614,11 +980,25 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/${EhrBackendFunction}"
       RetentionInDays: 14
 
-  LogGroupEhrAnnotationWorkerFunction:
+  LogGroupEhrIngestStepFunction:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
     Properties:
-      LogGroupName: !Sub "/aws/lambda/${EhrAnnotationWorkerFunction}"
+      LogGroupName: !Sub "/aws/lambda/${EhrIngestStepFunction}"
+      RetentionInDays: 14
+
+  LogGroupEhrScrubPiiStepFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrScrubPiiStepFunction}"
+      RetentionInDays: 14
+
+  LogGroupEhrSaveAnnotationsStepFunction:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${EhrSaveAnnotationsStepFunction}"
       RetentionInDays: 14
 
   LogGroupEhrLambdaKillSwitchFunction:
@@ -655,9 +1035,9 @@ Outputs:
     Description: "Cognito User Pool Client ID"
     Value: !Ref EhrUserPoolClient
 
-  EhrAnnotationQueueUrl:
-    Description: "URL of the Annotation SQS Queue"
-    Value: !Ref EhrAnnotationQueue
+  EhrClinicalPipelineStateMachineArn:
+    Description: "ARN of the Clinical Pipeline Step Functions State Machine"
+    Value: !Ref EhrClinicalPipelineStateMachine
 
   EhrAnnotationDLQUrl:
     Description: "URL of the Dead Letter Queue"

@@ -5,78 +5,125 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 dotenv.config();
 
+import {
+  InvokeEndpointCommand,
+  SageMakerRuntimeClient,
+} from '@aws-sdk/client-sagemaker-runtime';
 import { SQSEvent, SQSBatchResponse } from 'aws-lambda';
-import { documentsService } from 'shared';
-import { mastraService } from './workflows/mastra.service';
+import { config, extractClinicalEntities } from 'shared';
+import { runIngest } from './steps/ingest';
+import { runScrubPii } from './steps/scrub-pii';
+import {
+  runSaveAnnotations,
+  type PostprocessEntity,
+  type PostprocessRelation,
+} from './steps/save-annotations';
+
+const sagemakerClient = new SageMakerRuntimeClient({
+  region: config.awsRegion,
+});
+
+async function invokeJsonEndpoint<T>(
+  endpointName: string,
+  payload: Record<string, unknown>,
+): Promise<T> {
+  const res = await sagemakerClient.send(
+    new InvokeEndpointCommand({
+      EndpointName: endpointName,
+      ContentType: 'application/json',
+      Body: Buffer.from(JSON.stringify(payload)),
+    }),
+  );
+  if (!res.Body) {
+    throw new Error(`Empty response body from SageMaker endpoint ${endpointName}`);
+  }
+  return JSON.parse(Buffer.from(res.Body).toString('utf-8')) as T;
+}
+
+async function runSplitSageMakerPipeline(text: string): Promise<{
+  entities: PostprocessEntity[];
+  relations: PostprocessRelation[];
+}> {
+  const nerRes = await invokeJsonEndpoint<{
+    entities: Array<Record<string, unknown>>;
+  }>('gliner-biomed-ner-endpoint', { text });
+
+  const relexRes = await invokeJsonEndpoint<{
+    raw_relations: Array<Record<string, unknown>>;
+  }>('gliner-relex-endpoint', { text });
+
+  return invokeJsonEndpoint<{
+    entities: PostprocessEntity[];
+    relations: PostprocessRelation[];
+  }>('clinical-postprocess-endpoint', {
+    text,
+    entities: nerRes.entities ?? [],
+    raw_relations: relexRes.raw_relations ?? [],
+  });
+}
 
 /**
- * Enterprise Worker Handler for Clinical Data Extraction.
- * This function is triggered by SQS messages (routed via EventBridge or S3).
+ * Local/offline sequential runner executing the same step functions
+ * orchestrated in AWS by Step Functions (EhrClinicalPipelineStateMachine).
  */
 export const handler = async (event: SQSEvent): Promise<SQSBatchResponse> => {
-  console.log('Worker received event:', JSON.stringify(event, null, 2));
   const batchItemFailures: { itemIdentifier: string }[] = [];
 
   for (const record of event.Records) {
     try {
       const body = JSON.parse(record.body);
+      const ingested = await runIngest(body);
 
-      let s3Bucket: string | undefined;
-      let s3Key: string | undefined;
-
-      // Handle EventBridge Wrapper (New Architecture)
-      if (body.source === 'aws.s3' && body.detail) {
-        console.log('Detected EventBridge S3 notification');
-        s3Bucket = body.detail.bucket.name;
-        s3Key = body.detail.object.key;
-      }
-      // Handle Direct S3 Notification (Legacy/Manual Trigger)
-      else if (body.Records && body.Records[0]?.s3) {
-        console.log('Detected Direct S3 notification');
-        s3Bucket = body.Records[0].s3.bucket.name;
-        s3Key = body.Records[0].s3.object.key;
-      }
-
-      if (!s3Bucket || !s3Key) {
-        console.warn(
-          'SQS message body does not contain valid S3 data. Skipping.',
-          body,
+      if (ingested.isDuplicate) {
+        console.log(
+          `[local-worker] Document ${ingested.documentId} already has annotations. Skipping.`,
         );
         continue;
       }
 
-      const key = decodeURIComponent(s3Key.replace(/\+/g, ' '));
+      const scrubbed = await runScrubPii({
+        documentId: ingested.documentId,
+        bucket: ingested.bucket,
+        key: ingested.key,
+      });
 
-      // Format: documents/doc-id.txt
-      const docId = key.split('/').pop()?.replace('.txt', '');
-      if (!docId) {
-        console.warn(`Could not extract docId from key: ${key}`);
-        continue;
+      let entities: PostprocessEntity[];
+      let relations: PostprocessRelation[];
+
+      if (config.localMlUrl) {
+        const extracted = await extractClinicalEntities(scrubbed.scrubbedText);
+        entities = extracted.entities.map((ent) => ({
+          text: ent.text,
+          label: ent.label,
+          start: ent.startOffset,
+          end: ent.endOffset,
+          confidence: ent.confidence,
+          assertion: ent.assertion,
+          concept_code: ent.conceptCode,
+        }));
+        relations = extracted.relations.map((rel) => ({
+          source_start: rel.sourceStart,
+          source_end: rel.sourceEnd,
+          target_start: rel.targetStart,
+          target_end: rel.targetEnd,
+          relation: rel.relation,
+          confidence: rel.confidence,
+        }));
+      } else {
+        const splitResult = await runSplitSageMakerPipeline(scrubbed.scrubbedText);
+        entities = splitResult.entities;
+        relations = splitResult.relations;
       }
 
-      console.log(
-        `Starting background processing for Document: ${docId} in bucket ${s3Bucket}`,
-      );
+      await runSaveAnnotations({
+        documentId: ingested.documentId,
+        entities,
+        relations,
+      });
 
-      // 1. Fetch document metadata and text from S3 and ingest into DynamoDB if not present
-      const doc = await documentsService.fetchAndIngestDocument(
-        docId,
-        s3Bucket,
-        s3Key,
-      );
-      if (!doc || !doc.text) {
-        console.error(
-          `Document ${docId} could not be ingested or has no text. Skipping.`,
-        );
-        continue;
-      }
-
-      // 2. Perform LLM Analysis
-      await mastraService.runAnalysis(docId, doc.text);
-
-      console.log(`Successfully processed Document: ${docId}`);
+      console.log(`[local-worker] Processed Document: ${ingested.documentId}`);
     } catch (err) {
-      console.error(`Failed to process SQS record: ${record.messageId}`, err);
+      console.error(`Failed to process record: ${record.messageId}`, err);
       batchItemFailures.push({ itemIdentifier: record.messageId });
     }
   }

@@ -279,4 +279,7 @@ jobs:
               "NotificationEmail=${NOTIFICATION_EMAIL}" \
               "EhrApiKeyVal=${EHR_API_KEY_VAL}" \
               "OmopHubApiKey=${OMOPHUB_API_KEY}" \
-              "SageMakerModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/gliner-relex/model-base-v1.0.tar.gz"
+              "DeploySageMaker=true" \
+              "BiomedNerModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/gliner-biomed-ner/model.tar.gz" \
+              "RelexModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/gliner-relex/model.tar.gz" \
+              "PostprocessModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/clinical-postprocess/model.tar.gz"

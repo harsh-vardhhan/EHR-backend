@@ -203,6 +203,7 @@ Resources:
                 Resource:
                   - !Sub "arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:ehr-annotation-backend-*"
                   - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:EhrKillSwitchTopic-*"
+                  - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:EhrDlqAlertTopic-*"
                   - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:ehr-annotation-backend-*"
                   - !Sub "arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/ehr-annotation-backend-*"
               - Sid: CloudWatchAlarms
@@ -273,8 +274,26 @@ Resources:
                 Resource:
                   - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:model/gliner-relex-model"
                   - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:model/SageMakerModel-*"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:model/BiomedNerModel-*"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:model/PostprocessModel-*"
                   - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint-config/SageMakerEndpointConfig-*"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint-config/BiomedNerEndpointConfig-*"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint-config/PostprocessEndpointConfig-*"
                   - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/gliner-relex-endpoint"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/gliner-biomed-ner-endpoint"
+                  - !Sub "arn:aws:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/clinical-postprocess-endpoint"
+              - Sid: StepFunctionsManagement
+                Effect: Allow
+                Action:
+                  - states:CreateStateMachine
+                  - states:DeleteStateMachine
+                  - states:DescribeStateMachine
+                  - states:UpdateStateMachine
+                  - states:TagResource
+                  - states:UntagResource
+                  - states:ListTagsForResource
+                Resource:
+                  - !Sub "arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:ehr-annotation-backend-*"
               - Sid: IAMRoleDeployment
                 Effect: Allow
                 Action:

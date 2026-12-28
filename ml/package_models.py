@@ -1,0 +1,136 @@
+"""Package the 3 split SageMaker Serverless tarballs and optionally upload to S3."""
+
+import argparse
+import os
+import tarfile
+
+ML_DIR = os.path.dirname(os.path.abspath(__file__))
+CODE_DIR = os.path.join(ML_DIR, "code")
+MODEL_DIR = os.path.join(ML_DIR, "model")
+ENDPOINTS_DIR = os.path.join(ML_DIR, "endpoints")
+DIST_DIR = os.path.join(ML_DIR, "dist")
+
+
+def build_biomed_ner() -> str:
+    out_path = os.path.join(DIST_DIR, "gliner-biomed-ner.tar.gz")
+    with tarfile.open(out_path, "w:gz") as tar:
+        tar.add(
+            os.path.join(ENDPOINTS_DIR, "biomed_ner", "inference.py"),
+            arcname="code/inference.py",
+        )
+        tar.add(
+            os.path.join(CODE_DIR, "requirements.txt"),
+            arcname="code/requirements.txt",
+        )
+        tar.add(os.path.join(MODEL_DIR, "biomed"), arcname="model")
+    return out_path
+
+
+def build_relex() -> str:
+    out_path = os.path.join(DIST_DIR, "gliner-relex.tar.gz")
+    root_files = [
+        "added_tokens.json",
+        "config.json",
+        "gliner_config.json",
+        "model.safetensors",
+        "special_tokens_map.json",
+        "spm.model",
+        "tokenizer.json",
+        "tokenizer_config.json",
+    ]
+    with tarfile.open(out_path, "w:gz") as tar:
+        tar.add(
+            os.path.join(ENDPOINTS_DIR, "relex", "inference.py"),
+            arcname="code/inference.py",
+        )
+        tar.add(
+            os.path.join(CODE_DIR, "requirements.txt"),
+            arcname="code/requirements.txt",
+        )
+        for fname in root_files:
+            fpath = os.path.join(MODEL_DIR, fname)
+            if os.path.exists(fpath):
+                tar.add(fpath, arcname=f"model/{fname}")
+    return out_path
+
+
+def build_postprocess() -> str:
+    out_path = os.path.join(DIST_DIR, "clinical-postprocess.tar.gz")
+    with tarfile.open(out_path, "w:gz") as tar:
+        tar.add(
+            os.path.join(ENDPOINTS_DIR, "postprocess", "inference.py"),
+            arcname="code/inference.py",
+        )
+        for helper in [
+            "assertion.py",
+            "relations.py",
+            "reranker.py",
+            "requirements.txt",
+        ]:
+            tar.add(os.path.join(CODE_DIR, helper), arcname=f"code/{helper}")
+        tar.add(os.path.join(MODEL_DIR, "assertion"), arcname="model/assertion")
+        tar.add(os.path.join(MODEL_DIR, "sapbert"), arcname="model/sapbert")
+    return out_path
+
+
+BUILDERS = {
+    "gliner-biomed-ner": build_biomed_ner,
+    "gliner-relex": build_relex,
+    "clinical-postprocess": build_postprocess,
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Package split SageMaker model tarballs"
+    )
+    parser.add_argument(
+        "--endpoint",
+        choices=[*BUILDERS.keys(), "all"],
+        default="all",
+        help="Which endpoint artifact to package",
+    )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="Upload packaged tarball(s) to S3",
+    )
+    parser.add_argument(
+        "--bucket",
+        default=os.getenv("MODELS_BUCKET_NAME", ""),
+        help="Target S3 bucket for model artifacts",
+    )
+    parser.add_argument(
+        "--profile",
+        default=os.getenv("AWS_PROFILE", "ehr-dev"),
+        help="AWS CLI profile for S3 upload",
+    )
+    args = parser.parse_args()
+
+    os.makedirs(DIST_DIR, exist_ok=True)
+    targets = list(BUILDERS.keys()) if args.endpoint == "all" else [args.endpoint]
+
+    built: dict[str, str] = {}
+    for name in targets:
+        print(f"Packaging {name}...")
+        tar_path = BUILDERS[name]()
+        size_mb = os.path.getsize(tar_path) / (1024 * 1024)
+        print(f"  -> {tar_path} ({size_mb:.1f} MB)")
+        built[name] = tar_path
+
+    if args.upload:
+        if not args.bucket:
+            raise SystemExit("--bucket or MODELS_BUCKET_NAME is required with --upload")
+        import boto3
+
+        session = boto3.Session(profile_name=args.profile)
+        s3 = session.client("s3")
+        for name, tar_path in built.items():
+            key = f"models/{name}/model.tar.gz"
+            print(f"Uploading {name} -> s3://{args.bucket}/{key}...")
+            s3.upload_file(tar_path, args.bucket, key)
+            print("  -> done")
+
+
+if __name__ == "__main__":
+    main()

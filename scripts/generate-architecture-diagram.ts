@@ -18,6 +18,8 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 
 const ROOT_DIR = path.resolve(import.meta.dir, '..');
+const OUTPUT_LIGHT_PATH = path.join(ROOT_DIR, 'docs', 'aws-architecture-light.svg');
+const OUTPUT_DARK_PATH = path.join(ROOT_DIR, 'docs', 'aws-architecture-dark.svg');
 const OUTPUT_PATH = path.join(ROOT_DIR, 'docs', 'aws-architecture.svg');
 const CACHE_DIR = path.join(os.tmpdir(), 'ehr-aws-icons-cache');
 
@@ -31,6 +33,7 @@ const OFFICIAL_AWS_ICONS: Record<string, string> = {
   'icon-s3': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Storage/64/Arch_Amazon-Simple-Storage-Service_64.svg`,
   'icon-dynamodb': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Database/64/Arch_Amazon-DynamoDB_64.svg`,
   'icon-eventbridge': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-EventBridge_64.svg`,
+  'icon-stepfunctions': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_AWS-Step-Functions_64.svg`,
   'icon-sqs': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-Simple-Queue-Service_64.svg`,
   'icon-sns': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-Simple-Notification-Service_64.svg`,
   'icon-firehose': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Analytics/Arch_64/Arch_Amazon-Kinesis-Firehose_64.svg`,
@@ -130,7 +133,7 @@ interface LegendItem {
 
 const GROUPS: GroupDef[] = [
   {
-    title: 'Clinical Ingestion & NLP Pipeline (Top → Bottom)',
+    title: 'Clinical Ingestion & NLP Pipeline',
     x: 24,
     y: 82,
     w: 796,
@@ -138,7 +141,7 @@ const GROUPS: GroupDef[] = [
     fill: '#F8FAFC',
     stroke: '#CBD5E1',
     badgeFill: '#E2E8F0',
-    badgeWidth: 356,
+    badgeWidth: 248,
     textColor: '#1E293B',
   },
   {
@@ -170,24 +173,23 @@ const GROUPS: GroupDef[] = [
 ];
 
 const NODES: NodeDef[] = [
-  // Row 1: Entry
-  { icon: 'icon-user', x: 315, y: 174, title: 'Clinician', lines: ['Browser / Reviewer'] },
+  // Row 1: Entry (Function URL inside AWS boundary; Clinician is rendered outside above)
   { icon: 'icon-function-url', x: 525, y: 174, title: 'Function URL', lines: ['HTTPS Ingress'] },
   // Row 2: Auth + API
   { icon: 'icon-cognito', x: 315, y: 314, title: 'Amazon Cognito', lines: ['User Pool (JWT)'] },
   { icon: 'icon-lambda', x: 525, y: 314, title: 'AWS Lambda — API', lines: ['Elysia · Bun 1.5 AOT'] },
   // Row 3: Storage & Event Trigger
   { icon: 'icon-dynamodb', x: 200, y: 472, title: 'Amazon DynamoDB', lines: ['Single-Table (ElectroDB)'] },
-  { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/'] },
-  { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['Event Bus Rule'] },
-  { icon: 'icon-sqs', x: 725, y: 472, title: 'Amazon SQS', lines: ['Annotation Queue'] },
-  // Row 4: Async Processing
-  { icon: 'icon-scrubber', x: 200, y: 650, title: 'PII Scrubber', lines: ['De-identification'] },
-  { icon: 'icon-lambda', x: 470, y: 650, title: 'Mastra NLP Worker', lines: ['AWS Lambda · Node 20'] },
-  { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['Dead Letter Queue'] },
-  // Row 5: ML Inference & Ontology Grounding
-  { icon: 'icon-sagemaker', x: 315, y: 816, title: 'Amazon SageMaker', lines: ['Serverless · PyTorch (opt.)'] },
-  { icon: 'icon-omop', x: 565, y: 816, title: 'OMOPHub', lines: ['Vocabulary API'] },
+  { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/ · models/'] },
+  { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['documents/*.txt'] },
+  { icon: 'icon-stepfunctions', x: 725, y: 472, title: 'Step Functions', lines: ['Standard State Machine'] },
+  // Row 4: 3 Step Functions Lambdas + DLQ
+  { icon: 'icon-lambda', x: 225, y: 650, title: 'Ingest Lambda', lines: ['Node 20 · 30s'] },
+  { icon: 'icon-lambda', x: 385, y: 650, title: 'ScrubPii Lambda', lines: ['Regex + ML · 60s'] },
+  { icon: 'icon-lambda', x: 545, y: 650, title: 'Save Lambda', lines: ['Node 20 · 30s'] },
+  { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['14d Retention + Alarm'] },
+  // Row 5: ML Inference (OMOPHub is rendered outside below the AWS boundary)
+  { icon: 'icon-sagemaker', x: 315, y: 816, title: '3 SageMaker Endpoints', lines: ['Biomed 3G · ReLex 3G', 'Postprocess 2G (opt.)'] },
 
   // Middle column: Compliance & OMOP Streaming (top -> bottom)
   { icon: 'icon-streams', x: 1004, y: 210, title: 'DynamoDB Streams', lines: ['NEW_IMAGE CDC'] },
@@ -205,12 +207,6 @@ const NODES: NodeDef[] = [
 
 const EDGES: EdgeDef[] = [
   // Row 1 -> Row 2 (Entry -> API)
-  {
-    d: 'M 347 174 L 490 174',
-    stroke: '#475569',
-    marker: 'arrow',
-    label: { text: 'API Key + JWT', x: 371, y: 152, w: 96, stroke: '#CBD5E1', color: '#334155' },
-  },
   {
     d: 'M 525 239 L 525 279',
     stroke: '#ED7100',
@@ -254,36 +250,40 @@ const EDGES: EdgeDef[] = [
     label: { text: 'Route Rule', x: 609, y: 450, w: 70, stroke: '#FBCFE8', color: '#9D174D' },
   },
 
-  // Row 3 -> Row 4 (SQS -> DLQ & SQS -> Worker)
+  // Row 3 -> Row 4 (Step Functions -> DLQ & Step Functions -> 3 Step Lambdas)
   {
     d: 'M 725 538 L 725 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
     dashed: '5 4',
-    label: { text: 'maxReceive = 3', x: 681, y: 568, w: 88, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Catch ALL → DLQ', x: 677, y: 568, w: 96, stroke: '#FBCFE8', color: '#9D174D' },
   },
   {
-    d: 'M 702 538 L 702 590 L 502 590 L 502 615',
+    d: 'M 702 538 L 702 590 L 225 590 L 225 615',
     stroke: '#E7157B',
     marker: 'arrow-pink',
-    label: { text: 'Trigger', x: 568, y: 581, w: 54, stroke: '#FBCFE8', color: '#9D174D' },
+    label: { text: 'Orchestrate (Ingest → Scrub → Save)', x: 422, y: 581, w: 196, stroke: '#FBCFE8', color: '#9D174D' },
+  },
+  {
+    d: 'M 385 590 L 385 615',
+    stroke: '#E7157B',
+    marker: 'arrow-pink',
+  },
+  {
+    d: 'M 545 590 L 545 615',
+    stroke: '#E7157B',
+    marker: 'arrow-pink',
   },
 
-  // Row 4: Worker <-> PII Scrubber, S3, DynamoDB
+  // Row 4: Step Lambdas <-> S3, DynamoDB
   {
-    d: 'M 438 650 L 235 650',
-    stroke: '#475569',
-    marker: 'arrow',
-    label: { text: '1. Mask PII', x: 296, y: 628, w: 80, stroke: '#CBD5E1', color: '#334155' },
-  },
-  {
-    d: 'M 452 618 L 452 562 L 390 562 L 390 548',
+    d: 'M 385 618 L 385 562 L 390 562 L 390 548',
     stroke: '#3F8624',
     marker: 'arrow-green',
-    label: { text: '2. Save scrubbed/', x: 341, y: 553, w: 98, stroke: '#D9F99D', color: '#3F6212' },
+    label: { text: '2. Save scrubbed/', x: 280, y: 553, w: 98, stroke: '#D9F99D', color: '#3F6212' },
   },
   {
-    d: 'M 440 676 L 440 722 L 122 722 L 122 472 L 166 472',
+    d: 'M 545 715 L 545 730 L 122 730 L 122 472 L 166 472',
     stroke: '#475569',
     marker: 'arrow',
     label: { text: '5. Save Annotations', x: 69, y: 582, w: 106, stroke: '#CBD5E1', color: '#334155' },
@@ -291,23 +291,25 @@ const EDGES: EdgeDef[] = [
 
   // Row 4 -> Row 5 (ML Inference & Grounding)
   {
-    d: 'M 200 715 L 200 798 L 280 798',
+    d: 'M 355 715 L 355 748 L 315 748 L 315 781',
     stroke: '#01A88D',
     marker: 'arrow-teal',
     dashed: '5 4',
-    label: { text: 'ML PII Detect', x: 157, y: 744, w: 86, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: 'ML PII Detect', x: 185, y: 744, w: 86, stroke: '#99F6E4', color: '#115E59' },
   },
   {
-    d: 'M 470 715 L 470 748 L 315 748 L 315 781',
+    d: 'M 702 590 L 642 590 L 642 756 L 332 756 L 332 781',
     stroke: '#01A88D',
     marker: 'arrow-teal',
-    label: { text: '3. Inference', x: 346, y: 739, w: 88, stroke: '#99F6E4', color: '#115E59' },
+    label: { text: '3. Native Invoke', x: 372, y: 748, w: 102, stroke: '#99F6E4', color: '#115E59' },
   },
   {
-    d: 'M 347 816 L 530 816',
-    stroke: '#475569',
-    marker: 'arrow',
-    label: { text: '4. Grounding', x: 392, y: 794, w: 94, stroke: '#CBD5E1', color: '#334155' },
+    d: 'M 366 538 L 366 575 L 92 575 L 92 816 L 280 816',
+    stroke: '#3F8624',
+    marker: 'arrow-green',
+    width: 1.6,
+    dashed: '5 4',
+    label: { text: 'Load models/*.tar.gz', x: 112, y: 807, w: 122, stroke: '#D9F99D', color: '#3F6212' },
   },
 
   // Core DynamoDB -> Middle DynamoDB Streams (routed cleanly across top gutter)
@@ -475,7 +477,7 @@ function namespaceOfficialIcon(
   const group =
     iconId === 'icon-user'
       ? `    <g id="${iconId}" filter="url(#shadow)">
-      <rect x="-30" y="-30" width="60" height="60" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+      <rect class="user-icon-bg" x="-30" y="-30" width="60" height="60" rx="10" stroke-width="1.5"/>
       <g transform="translate(-24, -24)">
         ${body}
       </g>
@@ -518,49 +520,82 @@ async function generate() {
     )
     .join('\n');
 
-  const groupsSvg = GROUPS.map(
-    (g) => `  <rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="12" fill="${g.fill}"${g.fillOpacity ? ` fill-opacity="${g.fillOpacity}"` : ''} stroke="${g.stroke}" stroke-width="1.8" stroke-dasharray="7 5"/>
-  <rect x="${g.x + 16}" y="${g.y + 10}" width="${g.badgeWidth}" height="26" rx="6" fill="${g.badgeFill}"/>
-  <text x="${g.x + 28}" y="${g.y + 27}" fill="${g.textColor}" font-size="12.5" font-weight="700" letter-spacing="0.2">${escapeXml(g.title)}</text>`,
-  ).join('\n\n');
+  function buildSvg(mode: 'light' | 'dark'): string {
+    const isDark = mode === 'dark';
+    const canvasFill = isDark ? '#0D1117' : '#FFFFFF';
+    const canvasStroke = isDark ? '#30363D' : '#E2E8F0';
+    const titleFill = isDark ? '#E6EDF3' : '#0F172A';
+    const subFill = isDark ? '#8B949E' : '#64748B';
+    const nodeTitleFill = isDark ? '#E6EDF3' : '#0F172A';
+    const nodeSubFill = isDark ? '#9CA3AF' : '#64748B';
+    const legendFill = isDark ? '#161B22' : '#F8FAFC';
+    const legendStroke = isDark ? '#30363D' : '#E2E8F0';
+    const legendTitleFill = isDark ? '#8B949E' : '#475569';
+    const legendTextFill = isDark ? '#E6EDF3' : '#1E293B';
+    const userBgFill = isDark ? '#21262D' : '#F1F5F9';
+    const userBgStroke = isDark ? '#484F58' : '#CBD5E1';
 
-  const pathsSvg = EDGES.map(
-    (e) =>
-      `  <path d="${e.d}" fill="none" stroke="${e.stroke}" stroke-width="${e.width ?? 2}"${e.dashed ? ` stroke-dasharray="${e.dashed}"` : ''} marker-end="url(#${e.marker})"/>`,
-  ).join('\n');
+    const darkGroups = [
+      { fill: '#161B22', fillOpacity: 1, stroke: '#30363D', badgeFill: '#21262D', textColor: '#E6EDF3' },
+      { fill: '#0F2318', fillOpacity: 0.75, stroke: '#238636', badgeFill: '#123320', textColor: '#7EE787' },
+      { fill: '#2A1215', fillOpacity: 0.75, stroke: '#DA3633', badgeFill: '#3D161A', textColor: '#FFA198' },
+    ];
 
-  const labelsSvg = EDGES.filter((e) => e.label)
-    .map(({ label: l }) => {
-      if (!l) return '';
-      return `  <rect x="${l.x}" y="${l.y}" width="${l.w}" height="17" rx="4" fill="${l.fill ?? '#FFFFFF'}" stroke="${l.stroke}" stroke-width="0.8"/>
-  <text x="${l.x + l.w / 2}" y="${l.y + 12}" text-anchor="middle" fill="${l.color}" font-size="9.5" font-weight="${l.bold ? '700' : '600'}">${escapeXml(l.text)}</text>`;
-    })
-    .join('\n');
+    const groupsSvg = GROUPS.map((g, idx) => {
+      const palette = isDark ? darkGroups[idx] : g;
+      const opacityAttr =
+        'fillOpacity' in palette && palette.fillOpacity !== undefined
+          ? ` fill-opacity="${palette.fillOpacity}"`
+          : '';
+      return `  <rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="12" fill="${palette.fill}"${opacityAttr} stroke="${palette.stroke}" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <rect x="${g.x + 16}" y="${g.y + 10}" width="${g.badgeWidth}" height="26" rx="6" fill="${palette.badgeFill}"/>
+  <text x="${g.x + 28}" y="${g.y + 27}" fill="${palette.textColor}" font-size="12.5" font-weight="700" letter-spacing="0.2">${escapeXml(g.title)}</text>`;
+    }).join('\n\n');
 
-  const nodesSvg = NODES.map((n) => {
-    const subLines = n.lines
-      .map(
-        (line, i) =>
-          `    <text x="0" y="${60 + i * 12}" text-anchor="middle" fill="#64748B" font-size="10">${escapeXml(line)}</text>`,
-      )
+    const pathsSvg = EDGES.map(
+      (e) =>
+        `  <path d="${e.d}" fill="none" stroke="${e.stroke}" stroke-width="${e.width ?? 2}"${e.dashed ? ` stroke-dasharray="${e.dashed}"` : ''} marker-end="url(#${e.marker})"/>`,
+    ).join('\n');
+
+    const labelsSvg = EDGES.filter((e) => e.label)
+      .map(({ label: l }) => {
+        if (!l) return '';
+        const isAlert = l.fill === '#FEF2F2';
+        const fill = isDark ? (isAlert ? '#3D161A' : '#161B22') : (l.fill ?? '#FFFFFF');
+        const stroke = isDark ? (isAlert ? '#F85149' : '#484F58') : l.stroke;
+        const color = isDark ? (isAlert ? '#FFA198' : '#E6EDF3') : l.color;
+        return `  <rect x="${l.x}" y="${l.y}" width="${l.w}" height="17" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/>
+  <text x="${l.x + l.w / 2}" y="${l.y + 12}" text-anchor="middle" fill="${color}" font-size="9.5" font-weight="${l.bold ? '700' : '600'}">${escapeXml(l.text)}</text>`;
+      })
       .join('\n');
-    return `  <g transform="translate(${n.x}, ${n.y})">
+
+    const nodesSvg = NODES.map((n) => {
+      const subLines = n.lines
+        .map(
+          (line, i) =>
+            `    <text x="0" y="${60 + i * 12}" text-anchor="middle" fill="${nodeSubFill}" font-size="10">${escapeXml(line)}</text>`,
+        )
+        .join('\n');
+      return `  <g transform="translate(${n.x}, ${n.y})">
     <use href="#${n.icon}"/>
-    <text x="0" y="46" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="700">${escapeXml(n.title)}</text>
+    <text x="0" y="46" text-anchor="middle" fill="${nodeTitleFill}" font-size="12" font-weight="700">${escapeXml(n.title)}</text>
 ${subLines}
   </g>`;
-  }).join('\n\n');
+    }).join('\n\n');
 
-  const legendSvg = LEGEND.map(
-    (item) => `    <rect x="${item.x}" y="0" width="16" height="16" rx="4" fill="${item.color}"/>
-    <text x="${item.x + 23}" y="12.5" fill="#1E293B" font-size="12" font-weight="600">${escapeXml(item.label)}</text>`,
-  ).join('\n');
+    const legendSvg = LEGEND.map(
+      (item) => `    <rect x="${item.x}" y="0" width="16" height="16" rx="4" fill="${item.color}"/>
+    <text x="${item.x + 23}" y="12.5" fill="${legendTextFill}" font-size="12" font-weight="600">${escapeXml(item.label)}</text>`,
+    ).join('\n');
 
-  const svg = `<!-- Generated by scripts/generate-architecture-diagram.ts — do not edit manually. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1054" width="1440" height="1054" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    return `<!-- Generated by scripts/generate-architecture-diagram.ts (${mode} mode) — do not edit manually. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1310" width="1440" height="1310" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <style>
+    .user-icon-bg { fill: ${userBgFill}; stroke: ${userBgStroke}; }
+  </style>
   <defs>
     <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="${isDark ? '0.45' : '0.14'}"/>
     </filter>
 ${markers}
 
@@ -572,12 +607,27 @@ ${CUSTOM_ICONS}
   </defs>
 
   <!-- Canvas -->
-  <rect x="0" y="0" width="1440" height="1054" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1440" height="1310" rx="14" fill="${canvasFill}" stroke="${canvasStroke}" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="28" y="42" fill="#0F172A" font-size="22" font-weight="700" letter-spacing="-0.3">EHR Annotation Platform — AWS Serverless Architecture</text>
-  <text x="28" y="63" fill="#64748B" font-size="13">Event-driven clinical NLP ingestion, HIPAA-aligned PII scrubbing, DynamoDB single-table storage, WORM audit trail &amp; DoW circuit breaker</text>
+  <text x="28" y="42" fill="${titleFill}" font-size="22" font-weight="700" letter-spacing="-0.3">EHR Annotation Platform — AWS Serverless Architecture</text>
+  <text x="28" y="63" fill="${subFill}" font-size="13">Event-driven clinical NLP ingestion, HIPAA-aligned PII scrubbing, DynamoDB single-table storage, WORM audit trail &amp; DoW circuit breaker</text>
 
+  <!-- External Actors / APIs (outside AWS boundary) -->
+  <g transform="translate(315, 132)">
+    <use href="#icon-user"/>
+    <text x="0" y="46" text-anchor="middle" fill="${nodeTitleFill}" font-size="12" font-weight="700">Clinician</text>
+    <text x="0" y="60" text-anchor="middle" fill="${nodeSubFill}" font-size="10">Browser / Reviewer (External)</text>
+  </g>
+
+  <g transform="translate(565, 1126)">
+    <use href="#icon-omop"/>
+    <text x="0" y="46" text-anchor="middle" fill="${nodeTitleFill}" font-size="12" font-weight="700">OMOPHub</text>
+    <text x="0" y="60" text-anchor="middle" fill="${nodeSubFill}" font-size="10">Vocabulary API (External)</text>
+  </g>
+
+  <!-- AWS Cloud Boundary Contents -->
+  <g transform="translate(0, 120)">
   <!-- Groups -->
 ${groupsSvg}
 
@@ -589,19 +639,41 @@ ${labelsSvg}
 
   <!-- Nodes -->
 ${nodesSvg}
+  </g>
+
+  <!-- Cross-boundary Connectors (External <-> AWS) -->
+  <path d="M 347 132 L 525 132 L 525 261" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="392" y="110" width="96" height="17" rx="4" fill="${isDark ? '#161B22' : '#FFFFFF'}" stroke="${isDark ? '#484F58' : '#CBD5E1'}" stroke-width="0.8"/>
+  <text x="440" y="122" text-anchor="middle" fill="${isDark ? '#E6EDF3' : '#334155'}" font-size="9.5" font-weight="600">API Key + JWT</text>
+
+  <path d="M 315 198 L 315 401" fill="none" stroke="#DD344C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-red)"/>
+  <rect x="267" y="250" width="96" height="17" rx="4" fill="${isDark ? '#161B22' : '#FFFFFF'}" stroke="${isDark ? '#484F58' : '#FECDD3'}" stroke-width="0.8"/>
+  <text x="315" y="262" text-anchor="middle" fill="${isDark ? '#E6EDF3' : '#9F1239'}" font-size="9.5" font-weight="600">Sign-in / JWT</text>
+
+  <path d="M 315 1004 L 315 1126 L 533 1126" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="364" y="1104" width="128" height="17" rx="4" fill="${isDark ? '#161B22' : '#FFFFFF'}" stroke="${isDark ? '#484F58' : '#CBD5E1'}" stroke-width="0.8"/>
+  <text x="428" y="1116" text-anchor="middle" fill="${isDark ? '#E6EDF3' : '#334155'}" font-size="9.5" font-weight="600">4. Grounding (HTTPS)</text>
 
   <!-- Legend -->
-  <rect x="24" y="958" width="1392" height="72" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="44" y="980" fill="#475569" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
-  <g transform="translate(44, 996)">
+  <rect x="24" y="1214" width="1392" height="72" rx="10" fill="${legendFill}" stroke="${legendStroke}" stroke-width="1.2"/>
+  <text x="44" y="1236" fill="${legendTitleFill}" font-size="11" font-weight="700" letter-spacing="0.6">AWS SERVICE CATEGORY LEGEND</text>
+  <g transform="translate(44, 1252)">
 ${legendSvg}
   </g>
 </svg>
 `;
+  }
+
+  const lightSvg = buildSvg('light');
+  const darkSvg = buildSvg('dark');
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
-  fs.writeFileSync(OUTPUT_PATH, svg, 'utf8');
-  console.log(`Generated ${path.relative(ROOT_DIR, OUTPUT_PATH)} (${svg.length} bytes, ${Object.keys(OFFICIAL_AWS_ICONS).length} official AWS icons)`);
+  fs.writeFileSync(OUTPUT_LIGHT_PATH, lightSvg, 'utf8');
+  fs.writeFileSync(OUTPUT_DARK_PATH, darkSvg, 'utf8');
+  fs.writeFileSync(OUTPUT_PATH, lightSvg, 'utf8');
+  console.log(
+    `Generated light (${lightSvg.length}B), dark (${darkSvg.length}B), and default aws-architecture.svg (${Object.keys(OFFICIAL_AWS_ICONS).length} official AWS icons)`,
+  );
 }
 
 await generate();
