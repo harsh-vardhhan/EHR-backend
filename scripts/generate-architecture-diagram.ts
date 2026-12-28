@@ -180,7 +180,7 @@ const NODES: NodeDef[] = [
   { icon: 'icon-lambda', x: 525, y: 314, title: 'AWS Lambda — API', lines: ['Elysia · Bun 1.5 AOT'] },
   // Row 3: Storage & Event Trigger
   { icon: 'icon-dynamodb', x: 200, y: 472, title: 'Amazon DynamoDB', lines: ['Single-Table (ElectroDB)'] },
-  { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/'] },
+  { icon: 'icon-s3', x: 390, y: 472, title: 'Amazon S3', lines: ['documents/ · scrubbed/', 'omop/ · models/'] },
   { icon: 'icon-eventbridge', x: 565, y: 472, title: 'EventBridge', lines: ['documents/*.txt'] },
   { icon: 'icon-stepfunctions', x: 725, y: 472, title: 'Step Functions', lines: ['Standard State Machine'] },
   // Row 4: 3 Step Functions Lambdas + DLQ
@@ -302,6 +302,14 @@ const EDGES: EdgeDef[] = [
     stroke: '#01A88D',
     marker: 'arrow-teal',
     label: { text: '3. Native Invoke', x: 372, y: 748, w: 102, stroke: '#99F6E4', color: '#115E59' },
+  },
+  {
+    d: 'M 366 538 L 366 575 L 92 575 L 92 816 L 280 816',
+    stroke: '#3F8624',
+    marker: 'arrow-green',
+    width: 1.6,
+    dashed: '5 4',
+    label: { text: 'Load models/*.tar.gz', x: 112, y: 807, w: 122, stroke: '#D9F99D', color: '#3F6212' },
   },
 
   // Core DynamoDB -> Middle DynamoDB Streams (routed cleanly across top gutter)

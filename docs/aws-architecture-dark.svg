@@ -349,6 +349,7 @@
   <path d="M 545 715 L 545 730 L 122 730 L 122 472 L 166 472" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
   <path d="M 355 715 L 355 748 L 315 748 L 315 781" fill="none" stroke="#01A88D" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-teal)"/>
   <path d="M 702 590 L 642 590 L 642 756 L 332 756 L 332 781" fill="none" stroke="#01A88D" stroke-width="2" marker-end="url(#arrow-teal)"/>
+  <path d="M 366 538 L 366 575 L 92 575 L 92 816 L 280 816" fill="none" stroke="#3F8624" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-green)"/>
   <path d="M 176 440 L 176 380 L 66 380 L 66 130 L 1004 130 L 1004 176" fill="none" stroke="#3B48CC" stroke-width="2" marker-end="url(#arrow)"/>
   <path d="M 984 276 L 984 308 L 925 308 L 925 352" fill="none" stroke="#ED7100" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-orange)"/>
   <path d="M 1024 276 L 1024 308 L 1083 308 L 1083 352" fill="none" stroke="#ED7100" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow-orange)"/>
@@ -386,6 +387,8 @@
   <text x="228" y="756" text-anchor="middle" fill="#E6EDF3" font-size="9.5" font-weight="600">ML PII Detect</text>
   <rect x="372" y="748" width="102" height="17" rx="4" fill="#161B22" stroke="#484F58" stroke-width="0.8"/>
   <text x="423" y="760" text-anchor="middle" fill="#E6EDF3" font-size="9.5" font-weight="600">3. Native Invoke</text>
+  <rect x="112" y="807" width="122" height="17" rx="4" fill="#161B22" stroke="#484F58" stroke-width="0.8"/>
+  <text x="173" y="819" text-anchor="middle" fill="#E6EDF3" font-size="9.5" font-weight="600">Load models/*.tar.gz</text>
   <rect x="640" y="121" width="124" height="17" rx="4" fill="#161B22" stroke="#484F58" stroke-width="0.8"/>
   <text x="702" y="133" text-anchor="middle" fill="#E6EDF3" font-size="9.5" font-weight="600">Detect Writes (CDC)</text>
   <rect x="915" y="299" width="178" height="17" rx="4" fill="#161B22" stroke="#484F58" stroke-width="0.8"/>
@@ -436,7 +439,7 @@
     <use href="#icon-s3"/>
     <text x="0" y="46" text-anchor="middle" fill="#E6EDF3" font-size="12" font-weight="700">Amazon S3</text>
     <text x="0" y="60" text-anchor="middle" fill="#9CA3AF" font-size="10">documents/ · scrubbed/</text>
-    <text x="0" y="72" text-anchor="middle" fill="#9CA3AF" font-size="10">omop/</text>
+    <text x="0" y="72" text-anchor="middle" fill="#9CA3AF" font-size="10">omop/ · models/</text>
   </g>
 
   <g transform="translate(565, 472)">
