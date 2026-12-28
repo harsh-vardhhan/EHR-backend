@@ -82,6 +82,11 @@ def build_postprocess() -> str:
     out_path = os.path.join(DIST_DIR, "clinical-postprocess.tar.gz")
     assertion_dir = os.path.join(MODEL_DIR, "assertion")
     assertion_keep = ["config.json", "vocab.txt", "pytorch_model.bin"]
+    weights_path = os.path.join(assertion_dir, "pytorch_model.bin")
+    if not os.path.exists(weights_path):
+        raise FileNotFoundError(
+            f"Missing required assertion model weights: {weights_path}"
+        )
 
     with tarfile.open(out_path, "w:gz") as tar:
         tar.add(
