@@ -92,7 +92,6 @@ def build_postprocess() -> str:
             "assertion.py",
             "relations.py",
             "reranker.py",
-            "requirements.txt",
         ]:
             tar.add(os.path.join(CODE_DIR, helper), arcname=f"code/{helper}")
         for fname in assertion_keep:
