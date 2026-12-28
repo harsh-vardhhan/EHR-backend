@@ -25,6 +25,9 @@ def model_fn(model_dir: str, context: Any = None) -> dict[str, Any]:
     if os.path.exists(quantized_model_path):
         print(f"Loading pre-quantized assertion model from {quantized_model_path}...")
         assertion_model = torch.load(quantized_model_path, weights_only=False)
+        for attr, default in (("torchscript", False), ("return_dict", True)):
+            if not hasattr(assertion_model.config, attr):
+                setattr(assertion_model.config, attr, default)
     else:
         print("Quantizing ClinicalAssertionBERT on-the-fly...")
         standard_model = AutoModelForSequenceClassification.from_pretrained(

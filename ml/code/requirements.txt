@@ -1,3 +1,2 @@
-gliner==0.2.8
-transformers
-torch
+gliner==0.2.27
+transformers==4.51.3
