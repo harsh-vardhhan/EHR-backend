@@ -81,7 +81,7 @@ def build_relex() -> str:
 def build_postprocess() -> str:
     out_path = os.path.join(DIST_DIR, "clinical-postprocess.tar.gz")
     assertion_dir = os.path.join(MODEL_DIR, "assertion")
-    assertion_keep = ["config.json", "vocab.txt", "quantized_assertion_model.pt"]
+    assertion_keep = ["config.json", "vocab.txt", "pytorch_model.bin"]
 
     with tarfile.open(out_path, "w:gz") as tar:
         tar.add(
