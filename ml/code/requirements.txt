@@ -1,2 +1,2 @@
 gliner==0.2.27
-transformers==4.48.0
+transformers==4.51.3
