@@ -511,7 +511,7 @@
     <use href="#icon-ssm"/>
     <text x="0" y="46" text-anchor="middle" fill="#E6EDF3" font-size="12" font-weight="700">SSM Parameter Store</text>
     <text x="0" y="60" text-anchor="middle" fill="#9CA3AF" font-size="10">OMOPHub API Key</text>
-    <text x="0" y="72" text-anchor="middle" fill="#9CA3AF" font-size="10">SecureString ($0/mo)</text>
+    <text x="0" y="72" text-anchor="middle" fill="#9CA3AF" font-size="10">SecureString</text>
   </g>
 
   <g transform="translate(1004, 210)">

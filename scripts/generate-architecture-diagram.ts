@@ -191,7 +191,7 @@ const NODES: NodeDef[] = [
   { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['14d Retention + Alarm'] },
   // Row 5: ML Inference & Secrets (OMOPHub is rendered outside below the AWS boundary)
   { icon: 'icon-sagemaker', x: 315, y: 816, title: '3 SageMaker Endpoints', lines: ['Biomed 3G · ReLex 3G', 'Postprocess 2G (opt.)'] },
-  { icon: 'icon-ssm', x: 565, y: 816, title: 'SSM Parameter Store', lines: ['OMOPHub API Key', 'SecureString ($0/mo)'] },
+  { icon: 'icon-ssm', x: 565, y: 816, title: 'SSM Parameter Store', lines: ['OMOPHub API Key', 'SecureString'] },
 
   // Middle column: Compliance & OMOP Streaming (top -> bottom)
   { icon: 'icon-streams', x: 1004, y: 210, title: 'DynamoDB Streams', lines: ['NEW_IMAGE CDC'] },
