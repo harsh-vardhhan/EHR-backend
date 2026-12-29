@@ -7,64 +7,65 @@
     --background: 0 0% 100%;
     --foreground: 240 10% 3.9%;
 
-    --card: 240 5% 98%;
+    --card: 0 0% 99%;
     --card-foreground: 240 10% 3.9%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 3.9%;
 
-    --primary: 243.4 75.4% 58.6%; /* #6366f1 */
+    --primary: 243.4 75.4% 58.6%;
     --primary-foreground: 0 0% 98%;
 
     --secondary: 240 4.8% 95.9%;
     --secondary-foreground: 240 5.9% 10%;
 
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted: 240 4.8% 96%;
+    --muted-foreground: 240 3.8% 44%;
 
-    --accent: 240 4.8% 95.9%;
+    --accent: 240 4.8% 95%;
     --accent-foreground: 240 5.9% 10%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
     --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
+    --input: 240 5.9% 88%;
     --ring: 243.4 75.4% 58.6%;
 
-    --radius: 0.75rem;
+    --radius: 0.625rem;
 
-    --font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-note: 'Lora', Georgia, Cambria, serif;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
+    --background: 240 10% 4%;
+    --foreground: 0 0% 96%;
 
-    --card: 240 10% 9%;
-    --card-foreground: 0 0% 98%;
+    --card: 240 7% 7.5%;
+    --card-foreground: 0 0% 96%;
 
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
+    --popover: 240 7% 8.5%;
+    --popover-foreground: 0 0% 96%;
 
-    --primary: 243.4 75.4% 58.6%; /* #6366f1 */
+    --primary: 243.4 75.4% 66%;
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 240 4% 14%;
+    --secondary-foreground: 0 0% 96%;
 
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
+    --muted: 240 4% 13%;
+    --muted-foreground: 240 5% 62%;
 
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
+    --accent: 240 4% 15%;
+    --accent-foreground: 0 0% 96%;
 
-    --destructive: 0 62.8% 30.6%;
+    --destructive: 0 68% 46%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 243.4 75.4% 58.6%;
+    --border: 240 4% 16%;
+    --input: 240 4% 18%;
+    --ring: 243.4 75.4% 66%;
   }
 }
 
@@ -78,65 +79,118 @@
     margin: 0;
     padding: 0;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
-/* Backwards compatibility for light-mode / dark-mode classes */
-.light-mode {
-  --bg-color: #f5f5f5;
-  --text-main: #262626;
-}
-
-.dark-mode {
-  @apply dark;
-  --bg-color: #000000;
-  --text-main: #ffffff;
-}
-
-.dark-mode body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
-}
-
-/* Medical Highlight Styles */
-mark.highlight {
-  border-radius: 4px;
-  padding: 2px 4px;
-  margin: 0 1px;
-  cursor: pointer;
-  transition: all 0.2s;
-  border-bottom: 2px solid transparent;
-}
-
-/* Light Mode Highlights - Soft but clinical */
-.light-mode mark.highlight-condition { background-color: #ffe4e6; border-bottom-color: #fb7185; color: #9f1239; }
-.light-mode mark.highlight-medication { background-color: #dbeafe; border-bottom-color: #60a5fa; color: #1e40af; }
-.light-mode mark.highlight-symptom { background-color: #fef3c7; border-bottom-color: #fbbf24; color: #92400e; }
-.light-mode mark.highlight-procedure { background-color: #f3e8ff; border-bottom-color: #a855f7; color: #6b21a8; }
-
-/* Dark Mode Highlights - Vibrant and High Contrast */
-.dark-mode mark.highlight-condition { background-color: rgba(225, 29, 72, 0.3); border-bottom-color: #fb7185; color: #fff1f2; }
-.dark-mode mark.highlight-medication { background-color: rgba(37, 99, 235, 0.3); border-bottom-color: #60a5fa; color: #eff6ff; }
-.dark-mode mark.highlight-symptom { background-color: rgba(217, 119, 6, 0.3); border-bottom-color: #fbbf24; color: #fffbeb; }
-.dark-mode mark.highlight-procedure { background-color: rgba(147, 51, 234, 0.3); border-bottom-color: #c084fc; color: #faf5ff; }
-
-mark.pulse {
-  animation: pulseHighlight 2s ease-out;
-}
-
-@keyframes pulseHighlight {
-  0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
-  70% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
-}
-
-.document-content {
-  max-width: 800px;
-  margin: 0 auto;
-  font-family: 'Lora', Georgia, serif;
-  font-size: 19px;
-  line-height: 1.8;
+/* Unified clinical entity highlight tokens */
+.clinical-note-body {
+  font-family: var(--font-note);
   white-space: pre-wrap;
-  color: var(--text-main);
   user-select: text;
+}
+
+.ann-mark {
+  border-radius: 3px;
+  padding: 1px 3px;
+  margin: 0 0.5px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: background-color 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
+}
+
+.ann-mark-condition {
+  background-color: rgba(225, 29, 72, 0.10);
+  border-bottom-color: #e11d48;
+  color: #881337;
+}
+.dark .ann-mark-condition {
+  background-color: rgba(244, 63, 94, 0.18);
+  border-bottom-color: #fb7185;
+  color: #ffe4e6;
+}
+
+.ann-mark-medication {
+  background-color: rgba(37, 99, 235, 0.10);
+  border-bottom-color: #2563eb;
+  color: #1e3a8a;
+}
+.dark .ann-mark-medication {
+  background-color: rgba(59, 130, 246, 0.18);
+  border-bottom-color: #60a5fa;
+  color: #dbeafe;
+}
+
+.ann-mark-finding {
+  background-color: rgba(217, 119, 6, 0.11);
+  border-bottom-color: #d97706;
+  color: #78350f;
+}
+.dark .ann-mark-finding {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-bottom-color: #fbbf24;
+  color: #fef3c7;
+}
+
+.ann-mark-procedure {
+  background-color: rgba(124, 58, 237, 0.10);
+  border-bottom-color: #7c3aed;
+  color: #4c1d95;
+}
+.dark .ann-mark-procedure {
+  background-color: rgba(139, 92, 246, 0.20);
+  border-bottom-color: #a78bfa;
+  color: #ede9fe;
+}
+
+.ann-mark-negated {
+  background-color: rgba(113, 113, 122, 0.10);
+  border-bottom-color: #71717a;
+  color: #52525b;
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+.dark .ann-mark-negated {
+  background-color: rgba(161, 161, 170, 0.12);
+  border-bottom-color: #71717a;
+  color: #a1a1aa;
+}
+
+.ann-mark-rejected {
+  background-color: transparent;
+  border-bottom-color: transparent;
+  text-decoration: line-through;
+  opacity: 0.45;
+}
+
+.ann-mark-possible {
+  border-bottom-style: dashed;
+}
+
+.ann-mark-active {
+  box-shadow: 0 0 0 2px hsl(var(--primary));
+}
+
+.ann-mark-connected {
+  box-shadow: 0 0 0 1.5px hsl(var(--primary) / 0.85);
+}
+
+.ann-mark-dimmed {
+  opacity: 0.35;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.4);
 }

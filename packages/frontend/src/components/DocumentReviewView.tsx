@@ -1,53 +1,55 @@
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BarChart3,
+  Keyboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-react';
 import type { Annotation, Label, Relationship } from '../types';
 import { useDocument } from '../hooks/queries/useDocuments';
 import { useAnnotations } from '../hooks/queries/useAnnotations';
 import { useRelationships } from '../hooks/queries/useRelationships';
 import { useTextSelection } from '../hooks/useTextSelection';
+import { useReviewShortcuts } from '../hooks/useReviewShortcuts';
 import { DocumentViewer } from './DocumentViewer';
 import { LabelPicker } from './LabelPicker';
 import { SuggestionsSidebar } from './SuggestionsSidebar';
 import { SessionMetrics } from './SessionMetrics';
+import { AuditTrailPanel } from './AuditTrailPanel';
+import { ClinicianAuthBadge } from './ClinicianAuthBadge';
+import { ThemeToggle } from './ThemeToggle';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Button } from './ui/button';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from './ui/drawer';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/tabs';
-import { ArrowLeft, BarChart3, AlertTriangle } from 'lucide-react';
-import { AuditTrailPanel } from './AuditTrailPanel';
-import { ClinicianAuthBadge } from './ClinicianAuthBadge';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Skeleton } from './ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { useAuth } from '../context/useAuth';
 import { toast } from './ui/toast';
-import {
-  MainLayout,
-  LoadingContainer,
-  SidebarContainer,
-  RightSidebarContainer,
-  MiddleContainer,
-  MobileHeader,
-  MainContent,
-  TabContentWrapper,
-  LoadingTitle,
-  ControlBar,
-  ControlLeftGroup,
-  ShieldIconActive,
-  ControlText,
-  SidebarTabsContainer,
-  TabHeader,
-  TabButton,
-  TabContent,
-} from './DocumentReviewView.styles';
+import { ANNOTATION_STATUS } from '../constants/status';
 
 interface Props {
   documentId: string;
   onBack: () => void;
 }
 
+const SHORTCUTS = [
+  { key: 'j / k', label: 'Next / previous entity' },
+  { key: 'a', label: 'Accept active suggestion' },
+  { key: 'r', label: 'Reject active suggestion' },
+  { key: 'u', label: 'Undo active decision' },
+  { key: 'm', label: 'Toggle metrics & audit drawer' },
+  { key: '[', label: 'Toggle entities sidebar' },
+  { key: 'Esc', label: 'Clear active selection' },
+];
+
 export function DocumentReviewView({ documentId, onBack }: Props) {
   const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
-  const [mobileDrawerVisible, setMobileDrawerVisible] = useState(false);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
-  const [activeRightTab, setActiveRightTab] = useState<'metrics' | 'audit'>('metrics');
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [mobileEntitiesOpen, setMobileEntitiesOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const { selection, setSelection } = useTextSelection(containerRef);
@@ -57,15 +59,46 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
     createAnnotation: serverCreateAnnotation,
     updateAnnotation: serverUpdateAnnotation,
   } = useAnnotations(documentId);
-
   const {
     createRelationship: serverCreateRelationship,
     deleteRelationship: serverDeleteRelationship,
   } = useRelationships(documentId);
 
   const document = serverDocument;
-  const annotations = document?.annotations || [];
-  const relationships: Relationship[] = document?.relationships || [];
+  const annotations = useMemo(() => document?.annotations || [], [document?.annotations]);
+  const relationships: Relationship[] = useMemo(
+    () => document?.relationships || [],
+    [document?.relationships],
+  );
+
+  const sortedValidAnnotations = useMemo(
+    () =>
+      annotations
+        .filter((a) => a.status !== ANNOTATION_STATUS.REJECTED)
+        .sort((a, b) => a.startOffset - b.startOffset),
+    [annotations],
+  );
+
+  const reviewStats = useMemo(() => {
+    const total = annotations.length;
+    const reviewed = annotations.filter((a) => a.status !== ANNOTATION_STATUS.SUGGESTED).length;
+    const pct = total > 0 ? Math.round((reviewed / total) * 100) : 0;
+    return { total, reviewed, pct };
+  }, [annotations]);
+
+  const { isAuthenticated, openAuthModal } = useAuth();
+
+  const handleUpdateAnnotation = useCallback(
+    (id: string, updates: Partial<Annotation>) => {
+      if (updates.status !== undefined && !isAuthenticated) {
+        toast.error('Clinician sign-in required to approve or decline clinical annotations.');
+        openAuthModal();
+        return;
+      }
+      serverUpdateAnnotation({ id, updates });
+    },
+    [isAuthenticated, openAuthModal, serverUpdateAnnotation],
+  );
 
   const handleSelectLabel = (label: Label) => {
     if (!selection || !document) return;
@@ -77,47 +110,84 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
         ann.label === label,
     );
 
-    if (isDuplicate) {
-      setSelection(null);
-      window.getSelection()?.removeAllRanges();
-      return;
+    if (!isDuplicate) {
+      serverCreateAnnotation({
+        documentId: document.id,
+        text: selection.text,
+        label,
+        startOffset: selection.startOffset,
+        endOffset: selection.endOffset,
+        source: 'human',
+        status: 'accepted',
+        assertion: 'positive',
+      });
     }
-
-    serverCreateAnnotation({
-      documentId: document.id,
-      text: selection.text,
-      label,
-      startOffset: selection.startOffset,
-      endOffset: selection.endOffset,
-      source: 'human',
-      status: 'accepted',
-      assertion: 'positive',
-    });
 
     setSelection(null);
     window.getSelection()?.removeAllRanges();
   };
 
-  const { isAuthenticated, openAuthModal } = useAuth();
-
-  const handleUpdateAnnotation = (id: string, updates: Partial<Annotation>) => {
-    if (updates.status !== undefined && !isAuthenticated) {
-      toast.error('Clinician sign-in required to approve or decline clinical annotations.');
-      openAuthModal();
-      return;
-    }
-    serverUpdateAnnotation({ id, updates });
-  };
-
-  const handleChipClick = (id: string) => {
+  const focusAnnotation = useCallback((id: string) => {
     setActiveAnnotationId(id);
-    const element = window.document.getElementById(`ann-${id}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    setTimeout(() => setActiveAnnotationId(null), 2000);
-    if (mobileDrawerVisible) setMobileDrawerVisible(false);
-  };
+    const el = window.document.getElementById(`ann-${id}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setMobileEntitiesOpen(false);
+  }, []);
+
+  const stepEntity = useCallback(
+    (delta: 1 | -1) => {
+      if (sortedValidAnnotations.length === 0) return;
+      const idx = sortedValidAnnotations.findIndex((a) => a.id === activeAnnotationId);
+      const nextIdx =
+        idx === -1
+          ? delta === 1
+            ? 0
+            : sortedValidAnnotations.length - 1
+          : (idx + delta + sortedValidAnnotations.length) % sortedValidAnnotations.length;
+      focusAnnotation(sortedValidAnnotations[nextIdx].id);
+    },
+    [activeAnnotationId, focusAnnotation, sortedValidAnnotations],
+  );
+
+  const activeAnnotation = useMemo(
+    () => annotations.find((a) => a.id === activeAnnotationId) || null,
+    [annotations, activeAnnotationId],
+  );
+
+  const shortcutHandlers = useMemo(
+    () => ({
+      onNext: () => stepEntity(1),
+      onPrev: () => stepEntity(-1),
+      onAccept: () => {
+        if (activeAnnotation && activeAnnotation.status === ANNOTATION_STATUS.SUGGESTED) {
+          handleUpdateAnnotation(activeAnnotation.id, { status: ANNOTATION_STATUS.ACCEPTED });
+        }
+      },
+      onReject: () => {
+        if (activeAnnotation && activeAnnotation.status === ANNOTATION_STATUS.SUGGESTED) {
+          handleUpdateAnnotation(activeAnnotation.id, { status: ANNOTATION_STATUS.REJECTED });
+        }
+      },
+      onUndo: () => {
+        if (
+          activeAnnotation &&
+          (activeAnnotation.status === ANNOTATION_STATUS.ACCEPTED ||
+            activeAnnotation.status === ANNOTATION_STATUS.REJECTED)
+        ) {
+          handleUpdateAnnotation(activeAnnotation.id, { status: ANNOTATION_STATUS.SUGGESTED });
+        }
+      },
+      onToggleRightDrawer: () => setInsightsOpen((prev) => !prev),
+      onToggleLeftSidebar: () => setLeftCollapsed((prev) => !prev),
+      onEscape: () => {
+        setActiveAnnotationId(null);
+        setSelection(null);
+      },
+    }),
+    [activeAnnotation, handleUpdateAnnotation, setSelection, stepEntity],
+  );
+
+  useReviewShortcuts(shortcutHandlers);
 
   const handleCreateRelationship = (sourceId: string, targetId: string, type: string) =>
     serverCreateRelationship({
@@ -132,85 +202,182 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
 
   if (isError) {
     return (
-      <LoadingContainer>
-        <div className="flex flex-col items-center justify-center text-center p-8 max-w-md bg-card rounded-xl border border-border shadow-lg">
+      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+        <div className="flex flex-col items-center text-center p-8 max-w-md bg-card rounded-xl border border-border">
           <div className="mb-4 p-3 bg-destructive/10 text-destructive rounded-full">
-            <AlertTriangle className="h-10 w-10" />
+            <AlertTriangle className="h-7 w-7" />
           </div>
-          <h2 className="text-xl font-bold mb-2">Document Not Found</h2>
+          <h2 className="text-lg font-semibold mb-1.5">Document not found</h2>
           <p className="text-muted-foreground text-sm mb-6">
-            {error?.message || 'The clinical note you are trying to view does not exist or could not be loaded.'}
+            {error?.message || 'The clinical note could not be loaded.'}
           </p>
-          <Button variant="default" onClick={onBack}>
+          <Button size="sm" onClick={onBack}>
             Back to Documents
           </Button>
         </div>
-      </LoadingContainer>
+      </div>
     );
   }
 
   if (!document || !document.text) {
     return (
-      <LoadingContainer>
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        <LoadingTitle>Loading clinical note...</LoadingTitle>
-      </LoadingContainer>
+      <div className="h-screen bg-background flex flex-col">
+        <div className="h-12 border-b border-border px-4 flex items-center justify-between">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-7 w-32" />
+        </div>
+        <div className="flex-1 flex overflow-hidden">
+          <div className="hidden lg:block w-80 border-r border-border p-4 space-y-3">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-lg" />
+          </div>
+          <div className="flex-1 p-10 max-w-3xl mx-auto space-y-4">
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-full" />
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
     <ErrorBoundary>
-      <MainLayout>
-        <SidebarContainer $collapsed={leftCollapsed}>
-          <SuggestionsSidebar
-            annotations={annotations}
-            onUpdate={handleUpdateAnnotation}
-            onChipClick={handleChipClick}
-            onBack={onBack}
-            relationships={relationships}
-            onCreateRelationship={handleCreateRelationship}
-            onDeleteRelationship={handleDeleteRelationship}
-          />
-        </SidebarContainer>
-
-        <MiddleContainer>
-          <MobileHeader>
-            <Button variant="outline" className="gap-2 h-9" onClick={onBack}>
-              <ArrowLeft className="h-4 w-4" /> Back
+      <div className="h-screen bg-background flex flex-col overflow-hidden">
+        {/* Slim Unified Review Header */}
+        <header className="h-12 shrink-0 border-b border-border bg-background/90 backdrop-blur-md px-3 sm:px-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onBack}
+              className="h-8 px-2 gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Documents</span>
             </Button>
-            <div className="flex items-center gap-2">
-              <ClinicianAuthBadge />
-              <Button
-                variant="default"
-                className="gap-2 h-9"
-                onClick={() => setMobileDrawerVisible(true)}
-              >
-                <BarChart3 className="h-4 w-4" /> Metrics
-              </Button>
+            <div className="h-4 w-px bg-border hidden sm:block" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setLeftCollapsed((p) => !p)}
+              className="hidden lg:inline-flex h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
+              title="Toggle entities sidebar ([)"
+            >
+              {leftCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </Button>
+            <h1 className="text-sm font-semibold text-foreground truncate">
+              {document.title || document.id}
+            </h1>
+            {document.category && (
+              <span className="hidden md:inline-flex items-center rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground shrink-0">
+                {document.category}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Compact Review Progress */}
+            <div className="hidden sm:flex items-center gap-2 mr-1">
+              <div className="w-20 h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all duration-300"
+                  style={{ width: `${reviewStats.pct}%` }}
+                />
+              </div>
+              <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                {reviewStats.reviewed}/{reviewStats.total}
+              </span>
             </div>
-          </MobileHeader>
 
-          <MainContent>
-            <ControlBar>
-              <ControlLeftGroup>
-                <ShieldIconActive />
-                <ControlText>HIPAA Data Protection Shield</ControlText>
-              </ControlLeftGroup>
-              <ClinicianAuthBadge />
-            </ControlBar>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden md:inline-flex h-8 w-8 text-muted-foreground hover:text-foreground"
+                  title="Keyboard shortcuts"
+                >
+                  <Keyboard className="h-4 w-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                  Keyboard Shortcuts
+                </p>
+                <ul className="space-y-1.5">
+                  {SHORTCUTS.map((s) => (
+                    <li key={s.key} className="flex items-center justify-between text-xs gap-3">
+                      <span className="text-muted-foreground">{s.label}</span>
+                      <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-border bg-muted text-foreground shrink-0">
+                        {s.key}
+                      </kbd>
+                    </li>
+                  ))}
+                </ul>
+              </PopoverContent>
+            </Popover>
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMobileEntitiesOpen(true)}
+              className="lg:hidden h-8 px-2.5 text-xs gap-1.5"
+            >
+              Entities
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setInsightsOpen(true)}
+              className="h-8 px-2.5 text-xs gap-1.5"
+              title="Metrics & Audit Log (m)"
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Insights</span>
+            </Button>
+
+            <ThemeToggle />
+            <ClinicianAuthBadge />
+          </div>
+        </header>
+
+        {/* Main Workspace: Left Sidebar + Wide Clinical Note Canvas */}
+        <div className="flex-1 flex overflow-hidden">
+          {!leftCollapsed && (
+            <aside className="hidden lg:flex w-80 xl:w-[340px] shrink-0 border-r border-border bg-card/50 flex-col overflow-hidden">
+              <SuggestionsSidebar
+                annotations={annotations}
+                activeAnnotationId={activeAnnotationId}
+                onUpdate={handleUpdateAnnotation}
+                onChipClick={focusAnnotation}
+                relationships={relationships}
+                onCreateRelationship={handleCreateRelationship}
+                onDeleteRelationship={handleDeleteRelationship}
+              />
+            </aside>
+          )}
+
+          <main className="flex-1 overflow-y-auto bg-background">
             <DocumentViewer
               title={document.title || document.id}
+              category={document.category}
               text={document.text}
               annotations={annotations}
               relationships={relationships}
               containerRef={containerRef}
               activeAnnotationId={activeAnnotationId}
+              onSelectAnnotation={focusAnnotation}
               onUpdate={handleUpdateAnnotation}
-              leftCollapsed={leftCollapsed}
-              setLeftCollapsed={setLeftCollapsed}
-              rightCollapsed={rightCollapsed}
-              setRightCollapsed={setRightCollapsed}
             />
 
             {selection?.position && (
@@ -220,73 +387,52 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
                 onClose={() => setSelection(null)}
               />
             )}
+          </main>
+        </div>
 
-            <Drawer open={mobileDrawerVisible} onOpenChange={setMobileDrawerVisible}>
-              <DrawerContent side="right" className="p-0 flex flex-col h-full w-full sm:max-w-md">
-                <DrawerHeader className="p-4 border-b">
-                  <DrawerTitle>Review Summary</DrawerTitle>
-                </DrawerHeader>
-                <div className="flex-1 overflow-hidden p-4">
-                  <Tabs defaultValue="1" className="h-full flex flex-col">
-                    <TabsList className="grid grid-cols-2 mb-4 w-full">
-                      <TabsTrigger value="1">Annotations</TabsTrigger>
-                      <TabsTrigger value="2">Metrics</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="1" className="flex-1 overflow-hidden">
-                      <TabContentWrapper>
-                        <SuggestionsSidebar
-                          annotations={annotations}
-                          onUpdate={handleUpdateAnnotation}
-                          onChipClick={handleChipClick}
-                          onBack={onBack}
-                          showBackButton={false}
-                          relationships={relationships}
-                          onCreateRelationship={handleCreateRelationship}
-                          onDeleteRelationship={handleDeleteRelationship}
-                        />
-                      </TabContentWrapper>
-                    </TabsContent>
-                    <TabsContent value="2" className="flex-1 overflow-y-auto">
-                      <TabContentWrapper>
-                        <SessionMetrics annotations={annotations} />
-                      </TabContentWrapper>
-                    </TabsContent>
-                  </Tabs>
-                </div>
-              </DrawerContent>
-            </Drawer>
-          </MainContent>
-        </MiddleContainer>
+        {/* Mobile Entities Drawer */}
+        <Drawer open={mobileEntitiesOpen} onOpenChange={setMobileEntitiesOpen}>
+          <DrawerContent side="left" className="p-0 flex flex-col h-full w-full sm:max-w-sm">
+            <DrawerHeader className="px-4 py-3 border-b border-border">
+              <DrawerTitle className="text-sm font-semibold">Entities &amp; Relationships</DrawerTitle>
+            </DrawerHeader>
+            <div className="flex-1 overflow-hidden">
+              <SuggestionsSidebar
+                annotations={annotations}
+                activeAnnotationId={activeAnnotationId}
+                onUpdate={handleUpdateAnnotation}
+                onChipClick={focusAnnotation}
+                relationships={relationships}
+                onCreateRelationship={handleCreateRelationship}
+                onDeleteRelationship={handleDeleteRelationship}
+              />
+            </div>
+          </DrawerContent>
+        </Drawer>
 
-        <RightSidebarContainer $collapsed={rightCollapsed}>
-          <SidebarTabsContainer>
-            <TabHeader>
-              <TabButton
-                $active={activeRightTab === 'metrics'}
-                onClick={() => setActiveRightTab('metrics')}
-              >
-                Metrics
-              </TabButton>
-              <TabButton
-                $active={activeRightTab === 'audit'}
-                onClick={() => {
-                  setActiveRightTab('audit');
-                  if (rightCollapsed && setRightCollapsed) setRightCollapsed(false);
-                }}
-              >
-                Audit Log
-              </TabButton>
-            </TabHeader>
-            <TabContent>
-              {activeRightTab === 'metrics' ? (
+        {/* Slide-Over Insights Drawer (Metrics + WORM Audit Log) */}
+        <Drawer open={insightsOpen} onOpenChange={setInsightsOpen}>
+          <DrawerContent side="right" className="p-0 flex flex-col h-full w-full sm:max-w-md">
+            <DrawerHeader className="px-4 py-3 border-b border-border">
+              <DrawerTitle className="text-sm font-semibold">Insights &amp; Compliance</DrawerTitle>
+            </DrawerHeader>
+            <Tabs defaultValue="metrics" className="flex-1 flex flex-col overflow-hidden">
+              <div className="px-4 pt-3">
+                <TabsList className="grid grid-cols-2 w-full h-9">
+                  <TabsTrigger value="metrics" className="text-xs">Metrics</TabsTrigger>
+                  <TabsTrigger value="audit" className="text-xs">Audit Log</TabsTrigger>
+                </TabsList>
+              </div>
+              <TabsContent value="metrics" className="flex-1 overflow-y-auto p-4 mt-0">
                 <SessionMetrics annotations={annotations} />
-              ) : (
+              </TabsContent>
+              <TabsContent value="audit" className="flex-1 overflow-y-auto mt-0">
                 <AuditTrailPanel documentId={document.id} />
-              )}
-            </TabContent>
-          </SidebarTabsContainer>
-        </RightSidebarContainer>
-      </MainLayout>
+              </TabsContent>
+            </Tabs>
+          </DrawerContent>
+        </Drawer>
+      </div>
     </ErrorBoundary>
   );
 }
