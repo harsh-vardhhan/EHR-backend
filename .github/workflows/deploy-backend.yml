@@ -265,7 +265,6 @@ jobs:
           EHR_TABLE_NAME: ${{ secrets.EHR_TABLE_NAME }}
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           EHR_API_KEY_VAL: ${{ secrets.VITE_API_KEY }}
-          OMOPHUB_API_KEY: ${{ secrets.OMOPHUB_API_KEY }}
         run: |
           sam deploy --no-confirm-changeset \
             --no-fail-on-empty-changeset \
@@ -278,7 +277,6 @@ jobs:
               "EhrTableName=${EHR_TABLE_NAME}" \
               "NotificationEmail=${NOTIFICATION_EMAIL}" \
               "EhrApiKeyVal=${EHR_API_KEY_VAL}" \
-              "OmopHubApiKey=${OMOPHUB_API_KEY}" \
               "DeploySageMaker=true" \
               "BiomedNerModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/gliner-biomed-ner/model.tar.gz" \
               "RelexModelDataUrl=s3://${DOCUMENTS_BUCKET_NAME}/models/gliner-relex/model.tar.gz" \
