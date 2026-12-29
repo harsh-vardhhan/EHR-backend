@@ -4,6 +4,7 @@ import {
   AuditLogSchema,
   documentsService,
   auditService,
+  config,
 } from 'shared';
 
 const idPattern = /^[a-zA-Z0-9_-]+$/;
@@ -21,17 +22,23 @@ const idParamSchema = t.Object({
 
 export const documentsApp = new Elysia({ prefix: '/documents' })
   .onError(({ error, set }) => {
-    const message =
+    const rawMessage =
       error instanceof Error
         ? error.message
         : typeof error === 'object' && error !== null && 'message' in error
           ? String(error.message)
           : 'An unexpected error occurred';
-    const isNotFound = message.toLowerCase().includes('not found');
+    const isNotFound = rawMessage.toLowerCase().includes('not found');
+    if (!isNotFound) {
+      console.error('[documents] Error:', error);
+    }
     set.status = isNotFound ? 404 : 500;
     return {
       error: isNotFound ? 'Not Found' : 'Internal Server Error',
-      message,
+      message:
+        config.isProduction && !isNotFound
+          ? 'An unexpected error occurred'
+          : rawMessage,
     };
   })
   .get(

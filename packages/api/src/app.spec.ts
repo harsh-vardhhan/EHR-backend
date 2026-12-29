@@ -256,9 +256,81 @@ describe('Cognito Clinician Authentication Guard', () => {
     const data = await response.json();
     expect(data).toEqual({
       error: 'Unauthorized',
-      message:
-        'Clinician authentication required to approve or decline annotations',
+      message: 'Clinician authentication required for write operations',
     });
+  });
+
+  test('PATCH /annotations/:id rejects with 401 even when status is omitted', async () => {
+    const response = await app.handle(
+      new Request(`http://localhost/annotations/${dummyUuid}`, {
+        method: 'PATCH',
+        headers: defaultHeaders,
+        body: JSON.stringify({ text: 'modified text' }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  test('POST /annotations rejects with 401 without clinician Authorization header', async () => {
+    const response = await app.handle(
+      new Request('http://localhost/annotations', {
+        method: 'POST',
+        headers: defaultHeaders,
+        body: JSON.stringify({
+          documentId: 'doc-123',
+          text: 'diabetes',
+          label: MEDICAL_ENTITIES.CONDITION,
+          startOffset: 0,
+          endOffset: 8,
+          source: 'human',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  test('DELETE /annotations/:id rejects with 401 without clinician Authorization header', async () => {
+    const response = await app.handle(
+      new Request(`http://localhost/annotations/${dummyUuid}`, {
+        method: 'DELETE',
+        headers: defaultHeaders,
+      }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  test('POST /annotations/relationships rejects with 401 without clinician Authorization header', async () => {
+    const response = await app.handle(
+      new Request('http://localhost/annotations/relationships', {
+        method: 'POST',
+        headers: defaultHeaders,
+        body: JSON.stringify({
+          documentId: 'doc-123',
+          sourceAnnotationId: dummyUuid,
+          targetAnnotationId: dummyUuid,
+          relationType: 'treatment_for',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  test('DELETE /annotations/relationships/:id rejects with 401 without clinician Authorization header', async () => {
+    const response = await app.handle(
+      new Request(
+        `http://localhost/annotations/relationships/${dummyUuid}?documentId=doc-123`,
+        {
+          method: 'DELETE',
+          headers: defaultHeaders,
+        },
+      ),
+    );
+
+    expect(response.status).toBe(401);
   });
 
   test('PATCH /annotations/:id accepts valid clinician Authorization token and records clinician audit log', async () => {
