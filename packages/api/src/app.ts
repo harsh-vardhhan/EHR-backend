@@ -1,9 +1,20 @@
+import { timingSafeEqual } from 'node:crypto';
 import { Elysia, status } from 'elysia';
 import { cors } from '@elysiajs/cors';
 import { rateLimit } from 'elysia-rate-limit';
 import { documentsApp } from './documents/documents.router';
 import { annotationsApp } from './annotations/annotations.router';
+import { verifyClinicianAuth } from './middleware/auth';
 import { config } from 'shared';
+
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) {
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
+}
 
 export const app = new Elysia()
   .use(
@@ -52,7 +63,7 @@ export const app = new Elysia()
       console.log(`[Elysia Logger] ${request.method} ${url.pathname}`);
     }
   })
-  .onBeforeHandle('global', ({ request }) => {
+  .onBeforeHandle('global', async ({ request }) => {
     const url = new URL(request.url);
     if (url.pathname === '/' || request.method === 'OPTIONS') {
       return;
@@ -70,7 +81,7 @@ export const app = new Elysia()
 
     if (
       config.originVerifySecret &&
-      originSecret !== config.originVerifySecret
+      (!originSecret || !safeEqual(originSecret, config.originVerifySecret))
     ) {
       return status(403, {
         error: 'Forbidden',
@@ -81,11 +92,32 @@ export const app = new Elysia()
     const apiKey = request.headers.get('x-api-key');
     const expectedApiKey = config.apiKey;
 
-    if (!apiKey || apiKey !== expectedApiKey) {
+    if (!apiKey || !expectedApiKey || !safeEqual(apiKey, expectedApiKey)) {
       return status(401, {
         error: 'Unauthorized',
         message: 'Invalid or missing API Key',
       });
+    }
+
+    // Read endpoints (GET/HEAD) are intentionally public for the synthetic-data demo.
+    // All mutating methods (POST, PUT, PATCH, DELETE) require a verified Cognito clinician JWT.
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      const authHeader =
+        request.headers.get('authorization') ||
+        request.headers.get('Authorization');
+      if (!authHeader) {
+        return status(401, {
+          error: 'Unauthorized',
+          message: 'Clinician authentication required for write operations',
+        });
+      }
+      const clinician = await verifyClinicianAuth(authHeader);
+      if (!clinician) {
+        return status(401, {
+          error: 'Unauthorized',
+          message: 'Invalid or expired clinician authentication token',
+        });
+      }
     }
   })
   .use(documentsApp)

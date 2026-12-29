@@ -6,6 +6,7 @@ import {
   AnnotationSchema,
   LabelSchema,
   RelationshipSchema,
+  config,
 } from 'shared';
 
 const documentIdQuerySchema = t.Object({
@@ -93,17 +94,27 @@ const createRelationshipSchema = t.Object({
 
 export const annotationsApp = new Elysia({ prefix: '/annotations' })
   .onError(({ error, set }) => {
-    const message =
+    const rawMessage =
       error instanceof Error
         ? error.message
         : typeof error === 'object' && error !== null && 'message' in error
           ? String(error.message)
           : 'An unexpected error occurred';
-    const isNotFound = message.toLowerCase().includes('not found');
+    const isNotFound = rawMessage.toLowerCase().includes('not found');
+    if (!isNotFound) {
+      console.error('[annotations] Error:', error);
+    }
+    const isValidationError =
+      rawMessage.includes('startOffset') ||
+      rawMessage.includes('required') ||
+      rawMessage.includes('must be');
     set.status = isNotFound ? 404 : 400;
     return {
       error: isNotFound ? 'Not Found' : 'Bad Request',
-      message,
+      message:
+        config.isProduction && !isNotFound && !isValidationError
+          ? 'An unexpected error occurred'
+          : rawMessage,
     };
   })
   .get(
@@ -166,29 +177,18 @@ export const annotationsApp = new Elysia({ prefix: '/annotations' })
         throw new Error('startOffset must be less than or equal to endOffset');
       }
 
-      // Approving or declining clinical notes (status mutation) requires authenticated clinician
-      let clinician;
-      if (body.status !== undefined) {
-        const authHeader =
-          request.headers.get('authorization') ||
-          request.headers.get('Authorization');
-        if (!authHeader) {
-          set.status = 401;
-          return {
-            error: 'Unauthorized',
-            message:
-              'Clinician authentication required to approve or decline annotations',
-          };
-        }
-        const authenticatedClinician = await verifyClinicianAuth(authHeader);
-        if (!authenticatedClinician) {
-          set.status = 401;
-          return {
-            error: 'Unauthorized',
-            message: 'Invalid or expired clinician authentication token',
-          };
-        }
-        clinician = authenticatedClinician;
+      // Global guard already enforces clinician auth on all mutations;
+      // resolve clinician identity here so it is recorded in the audit log.
+      const authHeader =
+        request.headers.get('authorization') ||
+        request.headers.get('Authorization');
+      const clinician = await verifyClinicianAuth(authHeader);
+      if (!clinician) {
+        set.status = 401;
+        return {
+          error: 'Unauthorized',
+          message: 'Invalid or expired clinician authentication token',
+        };
       }
 
       const updatedAnnotation = await annotationsService.updateAnnotation(
