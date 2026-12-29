@@ -794,10 +794,62 @@ Resources:
             Principal:
               Service: sagemaker.amazonaws.com
             Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/AmazonSageMakerFullAccess
-        - arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess
       Policies:
+        - PolicyName: ReadModelArtifactsFromS3
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource:
+                  - !Sub
+                    - "arn:aws:s3:::${Bucket}/*"
+                    - Bucket: !Select [2, !Split ["/", !Ref BiomedNerModelDataUrl]]
+                  - !Sub
+                    - "arn:aws:s3:::${Bucket}/*"
+                    - Bucket: !Select [2, !Split ["/", !Ref RelexModelDataUrl]]
+                  - !Sub
+                    - "arn:aws:s3:::${Bucket}/*"
+                    - Bucket: !Select [2, !Split ["/", !Ref PostprocessModelDataUrl]]
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource:
+                  - !Sub
+                    - "arn:aws:s3:::${Bucket}"
+                    - Bucket: !Select [2, !Split ["/", !Ref BiomedNerModelDataUrl]]
+                  - !Sub
+                    - "arn:aws:s3:::${Bucket}"
+                    - Bucket: !Select [2, !Split ["/", !Ref RelexModelDataUrl]]
+                  - !Sub
+                    - "arn:aws:s3:::${Bucket}"
+                    - Bucket: !Select [2, !Split ["/", !Ref PostprocessModelDataUrl]]
+        - PolicyName: PullHuggingFaceInferenceImage
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+                Resource: !Sub "arn:aws:ecr:${AWS::Region}:763104351884:repository/huggingface-pytorch-inference"
+        - PolicyName: WriteSageMakerEndpointLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:DescribeLogStreams
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/sagemaker/Endpoints/*"
         - PolicyName: ReadOmopHubApiKeyFromSSM
           PolicyDocument:
             Version: "2012-10-17"
