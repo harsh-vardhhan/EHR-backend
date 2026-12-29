@@ -6,6 +6,8 @@ import {
   Keyboard,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import type { Annotation, Label, Relationship } from '../types';
 import { useDocument } from '../hooks/queries/useDocuments';
@@ -40,7 +42,7 @@ const SHORTCUTS = [
   { key: 'a', label: 'Accept active suggestion' },
   { key: 'r', label: 'Reject active suggestion' },
   { key: 'u', label: 'Undo active decision' },
-  { key: 'm', label: 'Toggle metrics & audit drawer' },
+  { key: 'm', label: 'Toggle metrics & audit sidebar' },
   { key: '[', label: 'Toggle entities sidebar' },
   { key: 'Esc', label: 'Clear active selection' },
 ];
@@ -48,7 +50,9 @@ const SHORTCUTS = [
 export function DocumentReviewView({ documentId, onBack }: Props) {
   const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [activeRightTab, setActiveRightTab] = useState<'metrics' | 'audit'>('metrics');
+  const [mobileInsightsOpen, setMobileInsightsOpen] = useState(false);
   const [mobileEntitiesOpen, setMobileEntitiesOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -177,7 +181,7 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
           handleUpdateAnnotation(activeAnnotation.id, { status: ANNOTATION_STATUS.SUGGESTED });
         }
       },
-      onToggleRightDrawer: () => setInsightsOpen((prev) => !prev),
+      onToggleRightDrawer: () => setRightCollapsed((prev) => !prev),
       onToggleLeftSidebar: () => setLeftCollapsed((prev) => !prev),
       onEscape: () => {
         setActiveAnnotationId(null);
@@ -338,12 +342,25 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setInsightsOpen(true)}
-              className="h-8 px-2.5 text-xs gap-1.5"
-              title="Metrics & Audit Log (m)"
+              onClick={() => setMobileInsightsOpen(true)}
+              className="lg:hidden h-8 px-2.5 text-xs gap-1.5"
+              title="Metrics & Audit Log"
             >
               <BarChart3 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Insights</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setRightCollapsed((p) => !p)}
+              className="hidden lg:inline-flex h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
+              title="Toggle insights sidebar (m)"
+            >
+              {rightCollapsed ? (
+                <PanelRightOpen className="h-4 w-4" />
+              ) : (
+                <PanelRightClose className="h-4 w-4" />
+              )}
             </Button>
 
             <ThemeToggle />
@@ -388,6 +405,43 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
               />
             )}
           </main>
+
+          {/* Persistent Desktop Right Sidebar (Metrics & WORM Audit Log) */}
+          {!rightCollapsed && (
+            <aside className="hidden lg:flex w-80 xl:w-[320px] shrink-0 border-l border-border bg-card/50 flex-col overflow-hidden">
+              <div className="grid grid-cols-2 border-b border-border shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('metrics')}
+                  className={`py-2.5 text-xs font-medium border-b-2 transition-colors ${
+                    activeRightTab === 'metrics'
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Metrics
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRightTab('audit')}
+                  className={`py-2.5 text-xs font-medium border-b-2 transition-colors ${
+                    activeRightTab === 'audit'
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Audit Log
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {activeRightTab === 'metrics' ? (
+                  <SessionMetrics annotations={annotations} />
+                ) : (
+                  <AuditTrailPanel documentId={document.id} />
+                )}
+              </div>
+            </aside>
+          )}
         </div>
 
         {/* Mobile Entities Drawer */}
@@ -410,8 +464,8 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
           </DrawerContent>
         </Drawer>
 
-        {/* Slide-Over Insights Drawer (Metrics + WORM Audit Log) */}
-        <Drawer open={insightsOpen} onOpenChange={setInsightsOpen}>
+        {/* Mobile Insights Drawer (Metrics + WORM Audit Log) */}
+        <Drawer open={mobileInsightsOpen} onOpenChange={setMobileInsightsOpen}>
           <DrawerContent side="right" className="p-0 flex flex-col h-full w-full sm:max-w-md">
             <DrawerHeader className="px-4 py-3 border-b border-border">
               <DrawerTitle className="text-sm font-semibold">Insights &amp; Compliance</DrawerTitle>
@@ -423,7 +477,7 @@ export function DocumentReviewView({ documentId, onBack }: Props) {
                   <TabsTrigger value="audit" className="text-xs">Audit Log</TabsTrigger>
                 </TabsList>
               </div>
-              <TabsContent value="metrics" className="flex-1 overflow-y-auto p-4 mt-0">
+              <TabsContent value="metrics" className="flex-1 overflow-y-auto mt-0">
                 <SessionMetrics annotations={annotations} />
               </TabsContent>
               <TabsContent value="audit" className="flex-1 overflow-y-auto mt-0">
