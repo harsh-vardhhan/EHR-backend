@@ -12,6 +12,26 @@ from transformers import AutoModel, AutoModelForSequenceClassification, AutoToke
 NEGATION_PREFIXES = ["denies ", "no ", "without ", "negative for ", "ruled out "]
 
 
+def load_omophub_api_key() -> str:
+    env_key = os.getenv("OMOPHUB_API_KEY")
+    if env_key:
+        return env_key
+
+    param_name = os.getenv("OMOPHUB_API_KEY_PARAM")
+    if not param_name:
+        return ""
+
+    try:
+        import boto3
+
+        ssm = boto3.client("ssm")
+        res = ssm.get_parameter(Name=param_name, WithDecryption=True)
+        return str(res["Parameter"]["Value"])
+    except Exception as e:
+        print(f"Warning: failed to load OMOPHub API key from SSM '{param_name}': {e}")
+        return ""
+
+
 def model_fn(model_dir: str, context: Any = None) -> dict[str, Any]:
     assertion_path = os.path.join(model_dir, "model", "assertion")
     assertion_tokenizer = AutoTokenizer.from_pretrained(assertion_path)
@@ -49,6 +69,7 @@ def model_fn(model_dir: str, context: Any = None) -> dict[str, Any]:
         "assertion_model": assertion_model,
         "sapbert_tokenizer": sapbert_tokenizer,
         "sapbert_model": sapbert_model,
+        "omophub_api_key": load_omophub_api_key(),
     }
 
 
@@ -155,7 +176,11 @@ def predict_fn(
             }
         )
 
-    api_key = data.get("omophub_api_key") or os.getenv("OMOPHUB_API_KEY")
+    api_key = (
+        data.get("omophub_api_key")
+        or model_dict.get("omophub_api_key")
+        or os.getenv("OMOPHUB_API_KEY")
+    )
     resolve_concepts(
         formatted_entities,
         model_dict.get("sapbert_model"),

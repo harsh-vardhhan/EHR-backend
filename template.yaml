@@ -27,10 +27,10 @@ Parameters:
     Type: String
     NoEcho: true
     Description: API Key for backend authentication
-  OmopHubApiKey:
+  OmopHubApiKeyParamName:
     Type: String
-    NoEcho: true
-    Description: OMOPHub API Key
+    Default: "/ehr-annotation-backend/omophub-api-key"
+    Description: SSM Parameter Store SecureString name for the OMOPHub API Key
   BiomedNerModelDataUrl:
     Type: String
     Default: ""
@@ -91,7 +91,6 @@ Resources:
           EHR_TABLE_NAME: !Ref EhrTableName
           DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
           API_KEY: !Ref EhrApiKeyVal
-          OMOPHUB_API_KEY: !Ref OmopHubApiKey
           COGNITO_USER_POOL_ID: !Ref EhrUserPool
           COGNITO_CLIENT_ID: !Ref EhrUserPoolClient
       Policies:
@@ -798,6 +797,15 @@ Resources:
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/AmazonSageMakerFullAccess
         - arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess
+      Policies:
+        - PolicyName: ReadOmopHubApiKeyFromSSM
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${OmopHubApiKeyParamName}"
 
   BiomedNerModel:
     Type: AWS::SageMaker::Model
@@ -872,7 +880,7 @@ Resources:
         Environment:
           SAGEMAKER_PROGRAM: "inference.py"
           SAGEMAKER_SUBMIT_DIRECTORY: !Ref PostprocessModelDataUrl
-          OMOPHUB_API_KEY: !Ref OmopHubApiKey
+          OMOPHUB_API_KEY_PARAM: !Ref OmopHubApiKeyParamName
           SAGEMAKER_MODEL_SERVER_WORKERS: "1"
 
   PostprocessEndpointConfig:

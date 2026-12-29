@@ -38,6 +38,7 @@ const OFFICIAL_AWS_ICONS: Record<string, string> = {
   'icon-sns': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_App-Integration/Arch_64/Arch_Amazon-Simple-Notification-Service_64.svg`,
   'icon-firehose': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Analytics/Arch_64/Arch_Amazon-Kinesis-Firehose_64.svg`,
   'icon-sagemaker': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Machine-Learning/64/Arch_Amazon-SageMaker_64.svg`,
+  'icon-ssm': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Management-Governance/64/Arch_AWS-Systems-Manager_64.svg`,
   'icon-cloudwatch': `${AWS_ICONS_BASE}/Architecture-Service-Icons_01312022/Arch_Management-Governance/64/Arch_Amazon-CloudWatch_64.svg`,
 };
 
@@ -188,8 +189,9 @@ const NODES: NodeDef[] = [
   { icon: 'icon-lambda', x: 385, y: 650, title: 'ScrubPii Lambda', lines: ['Regex + ML · 60s'] },
   { icon: 'icon-lambda', x: 545, y: 650, title: 'Save Lambda', lines: ['Node 20 · 30s'] },
   { icon: 'icon-sqs', x: 725, y: 650, title: 'SQS — DLQ', lines: ['14d Retention + Alarm'] },
-  // Row 5: ML Inference (OMOPHub is rendered outside below the AWS boundary)
+  // Row 5: ML Inference & Secrets (OMOPHub is rendered outside below the AWS boundary)
   { icon: 'icon-sagemaker', x: 315, y: 816, title: '3 SageMaker Endpoints', lines: ['Biomed 3G · ReLex 3G', 'Postprocess 2G (opt.)'] },
+  { icon: 'icon-ssm', x: 565, y: 816, title: 'SSM Parameter Store', lines: ['OMOPHub API Key', 'SecureString'] },
 
   // Middle column: Compliance & OMOP Streaming (top -> bottom)
   { icon: 'icon-streams', x: 1004, y: 210, title: 'DynamoDB Streams', lines: ['NEW_IMAGE CDC'] },
@@ -310,6 +312,14 @@ const EDGES: EdgeDef[] = [
     width: 1.6,
     dashed: '5 4',
     label: { text: 'Load models/*.tar.gz', x: 112, y: 807, w: 122, stroke: '#D9F99D', color: '#3F6212' },
+  },
+  {
+    d: 'M 533 816 L 347 816',
+    stroke: '#DD344C',
+    marker: 'arrow-red',
+    width: 1.6,
+    dashed: '5 4',
+    label: { text: 'GetParameter (SSM)', x: 382, y: 794, w: 116, stroke: '#FECDD3', color: '#9F1239' },
   },
 
   // Core DynamoDB -> Middle DynamoDB Streams (routed cleanly across top gutter)
