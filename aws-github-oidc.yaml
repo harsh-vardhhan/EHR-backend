@@ -113,6 +113,8 @@ Resources:
                   - dynamodb:DeleteTable
                   - dynamodb:DescribeTable
                   - dynamodb:UpdateTable
+                  - dynamodb:DescribeContinuousBackups
+                  - dynamodb:UpdateContinuousBackups
                   - dynamodb:TagResource
                   - dynamodb:UntagResource
                   - dynamodb:ListTagsOfResource

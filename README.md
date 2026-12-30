@@ -41,7 +41,7 @@ graph TD
 
 ## AWS Architecture
 
-Infrastructure is defined in [template.yaml](template.yaml) (AWS SAM) with `DeletionPolicy: Retain` on stateful resources, 14-day CloudWatch log retention, S3 incomplete-multipart lifecycle rules, and OIDC-based CI/CD deployments.
+Infrastructure is defined in [template.yaml](template.yaml) (AWS SAM) with `DeletionPolicy: Retain` on stateful resources, DynamoDB Point-in-Time Recovery (PITR), AWS X-Ray distributed tracing (Lambda & Step Functions), 14-day CloudWatch log retention, S3 incomplete-multipart lifecycle rules, and OIDC-based CI/CD deployments.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/aws-architecture-dark.svg">
