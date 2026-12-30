@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { AnnotationsService } from './annotations.service';
+import { deriveDocumentStatus } from './annotations.helpers';
 import type { AuditService } from './audit.service';
 import type { RelationshipsService } from './relationships.service';
 
@@ -85,6 +86,40 @@ describe('AnnotationsService', () => {
       expect(base).not.toBe(diffStart);
       expect(base).not.toBe(diffEnd);
       expect(base).not.toBe(diffLabel);
+    });
+  });
+
+  describe('deriveDocumentStatus', () => {
+    it('returns ready_for_review when there are no annotations', () => {
+      expect(deriveDocumentStatus([])).toBe('ready_for_review');
+    });
+
+    it('returns ready_for_review when all annotations are suggested', () => {
+      expect(
+        deriveDocumentStatus([
+          { status: 'suggested' },
+          { status: 'suggested' },
+        ]),
+      ).toBe('ready_for_review');
+    });
+
+    it('returns in_progress when some annotations are reviewed and some remain suggested', () => {
+      expect(
+        deriveDocumentStatus([
+          { status: 'accepted' },
+          { status: 'suggested' },
+        ]),
+      ).toBe('in_progress');
+    });
+
+    it('returns reviewed when every annotation is accepted, rejected, or corrected', () => {
+      expect(
+        deriveDocumentStatus([
+          { status: 'accepted' },
+          { status: 'rejected' },
+          { status: 'corrected' },
+        ]),
+      ).toBe('reviewed');
     });
   });
 

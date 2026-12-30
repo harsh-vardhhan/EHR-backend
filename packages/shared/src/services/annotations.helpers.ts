@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import type { Annotation } from '../database/schemas';
+import type { Annotation, Document } from '../database/schemas';
 
 /**
  * Generates a 100% deterministic UUID v5-compatible string derived from the entity span.
@@ -60,6 +60,24 @@ export function cleanAnnotationUpdates(
     }
   }
   return cleaned;
+}
+
+export function deriveDocumentStatus(
+  annotations: ReadonlyArray<Pick<Annotation, 'status'>>,
+): Document['status'] {
+  if (annotations.length === 0) {
+    return 'ready_for_review';
+  }
+  const reviewedCount = annotations.filter(
+    (ann) => ann.status !== 'suggested',
+  ).length;
+  if (reviewedCount === 0) {
+    return 'ready_for_review';
+  }
+  if (reviewedCount === annotations.length) {
+    return 'reviewed';
+  }
+  return 'in_progress';
 }
 
 export function resolveAnnotationAuditAction(

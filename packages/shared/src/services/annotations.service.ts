@@ -4,6 +4,7 @@ import { DocumentEntity } from '../database/documents.entity';
 import type { Annotation, Relationship, AuditLog } from '../database/schemas';
 import {
   cleanAnnotationUpdates,
+  deriveDocumentStatus,
   filterUniqueAnnotations,
   generateDeterministicUuid,
   isConditionalDuplicateError,
@@ -46,6 +47,35 @@ export class AnnotationsService {
     label: string,
   ): string {
     return generateDeterministicUuid(documentId, startOffset, endOffset, label);
+  }
+
+  private async syncDocumentStatus(documentId: string): Promise<void> {
+    try {
+      const [docRes, annotations] = await Promise.all([
+        DocumentEntity.get({ id: documentId }).go(),
+        this.getAnnotationsByDocument(documentId),
+      ]);
+      const currentStatus = docRes.data?.status;
+      if (!currentStatus) return;
+
+      const nextStatus = deriveDocumentStatus(annotations);
+      if (currentStatus === nextStatus) return;
+
+      await DocumentEntity.patch({ id: documentId })
+        .set({ status: nextStatus })
+        .go();
+
+      await this.audit.createAuditLog(
+        documentId,
+        'DOCUMENT_STATUS_UPDATED',
+        `Document review status transitioned from "${currentStatus}" to "${nextStatus}".`,
+      );
+    } catch (error) {
+      console.error(
+        `Failed to sync document status for ${documentId}`,
+        error,
+      );
+    }
   }
 
   async getAnnotationsByDocument(documentId: string): Promise<Annotation[]> {
@@ -109,6 +139,7 @@ export class AnnotationsService {
       'ANNOTATION_CREATED',
       `Clinician manually created ${data.label} annotation: "${data.text}"`,
     );
+    await this.syncDocumentStatus(data.documentId);
     return {
       ...newAnnotation,
       source: newAnnotation.source,
@@ -175,6 +206,7 @@ export class AnnotationsService {
         'LLM_EXTRACTION_SUCCESS',
         `AI pipeline successfully completed clinical NER and extracted ${createdAnnotations.length} concepts.`,
       );
+      await this.syncDocumentStatus(documentId);
     }
 
     if (unexpectedErrors.length > 0) {
@@ -242,6 +274,10 @@ export class AnnotationsService {
         clinician,
       );
       await this.audit.createAuditLog(documentId, actionType, description);
+
+      if (updates.status !== undefined) {
+        await this.syncDocumentStatus(documentId);
+      }
 
       return { ...response.data, id: response.data.annotationId };
     } catch (error) {
@@ -325,6 +361,7 @@ export class AnnotationsService {
       'ANNOTATION_DELETED',
       `Clinician deleted annotation: "${item.text}"`,
     );
+    await this.syncDocumentStatus(documentId);
   }
 
   // Backward-compatible delegates
