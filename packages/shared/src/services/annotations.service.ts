@@ -7,6 +7,7 @@ import {
   deriveDocumentStatus,
   filterUniqueAnnotations,
   generateDeterministicUuid,
+  isConditionalCheckFailedError,
   isConditionalDuplicateError,
   mapAnnotationItem,
   resolveAnnotationAuditAction,
@@ -50,26 +51,52 @@ export class AnnotationsService {
   }
 
   private async syncDocumentStatus(documentId: string): Promise<void> {
+    const MAX_RETRIES = 3;
     try {
-      const [docRes, annotations] = await Promise.all([
-        DocumentEntity.get({ id: documentId }).go(),
-        this.getAnnotationsByDocument(documentId),
-      ]);
-      const currentStatus = docRes.data?.status;
-      if (!currentStatus) return;
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const [docRes, annotations] = await Promise.all([
+          DocumentEntity.get({ id: documentId }).go({ consistent: true }),
+          this.getAnnotationsByDocument(documentId, { consistent: true }),
+        ]);
+        const doc = docRes.data;
+        if (!doc) return;
 
-      const nextStatus = deriveDocumentStatus(annotations);
-      if (currentStatus === nextStatus) return;
+        const currentStatus = doc.status;
+        const nextStatus = deriveDocumentStatus(annotations);
+        if (currentStatus === nextStatus) return;
 
-      await DocumentEntity.patch({ id: documentId })
-        .set({ status: nextStatus })
-        .go();
+        const currentVersion = doc.statusVersion;
+        const nextVersion = (currentVersion ?? 0) + 1;
 
-      await this.audit.createAuditLog(
-        documentId,
-        'DOCUMENT_STATUS_UPDATED',
-        `Document review status transitioned from "${currentStatus}" to "${nextStatus}".`,
-      );
+        try {
+          const patch = DocumentEntity.patch({ id: documentId }).set({
+            status: nextStatus,
+            statusVersion: nextVersion,
+          });
+          if (currentVersion !== undefined) {
+            patch.where(({ statusVersion }, { eq }) =>
+              eq(statusVersion, currentVersion),
+            );
+          } else {
+            patch.where(({ statusVersion }, { notExists }) =>
+              notExists(statusVersion),
+            );
+          }
+          await patch.go();
+
+          await this.audit.createAuditLog(
+            documentId,
+            'DOCUMENT_STATUS_UPDATED',
+            `Document review status transitioned from "${currentStatus}" to "${nextStatus}".`,
+          );
+          return;
+        } catch (error: unknown) {
+          if (isConditionalCheckFailedError(error) && attempt < MAX_RETRIES) {
+            continue;
+          }
+          throw error;
+        }
+      }
     } catch (error) {
       console.error(
         `Failed to sync document status for ${documentId}`,
@@ -78,8 +105,15 @@ export class AnnotationsService {
     }
   }
 
-  async getAnnotationsByDocument(documentId: string): Promise<Annotation[]> {
-    const response = await AnnotationEntity.query.primary({ documentId }).go();
+  async getAnnotationsByDocument(
+    documentId: string,
+    options?: { consistent?: boolean },
+  ): Promise<Annotation[]> {
+    const response = options?.consistent
+      ? await AnnotationEntity.query
+          .primary({ documentId })
+          .go({ consistent: true })
+      : await AnnotationEntity.query.primary({ documentId }).go();
     return (response.data || []).map((item) => ({
       ...item,
       id: item.annotationId,

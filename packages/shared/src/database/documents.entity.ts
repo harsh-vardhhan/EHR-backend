@@ -14,6 +14,7 @@ export const DocumentEntity = new Entity(
       category: { type: 'string', required: true },
       s3Key: { type: 'string', required: true },
       status: { type: 'string', required: true },
+      statusVersion: { type: 'number' },
       createdAt: { type: 'string', required: true },
     },
     indexes: {

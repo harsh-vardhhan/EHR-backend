@@ -30,6 +30,20 @@ export function buildAnnotationTupleKey(
   return `${startOffset}:${endOffset}:${label}`;
 }
 
+export function isConditionalCheckFailedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return String(error).includes('ConditionalCheckFailedException');
+  }
+  const err = error as { name?: string; message?: string; cause?: unknown };
+  if (
+    err.name === 'ConditionalCheckFailedException' ||
+    err.message?.includes('ConditionalCheckFailedException')
+  ) {
+    return true;
+  }
+  return err.cause ? isConditionalCheckFailedError(err.cause) : false;
+}
+
 export function isConditionalDuplicateError(error: unknown): boolean {
   const errorMsg = error instanceof Error ? error.message : String(error);
   return (
