@@ -40,7 +40,8 @@
 			"Effect": "Allow",
 			"Action": [
 				"s3:ListBucket",
-				"dynamodb:DescribeTable"
+				"dynamodb:DescribeTable",
+				"dynamodb:DescribeContinuousBackups"
 			],
 			"Resource": [
 				"arn:aws:s3:::ehr-demo-docs-bucket",
@@ -74,6 +75,8 @@
 				"servicequotas:ListServiceQuotas",
 				"servicequotas:GetServiceQuota",
 				"servicequotas:ListRequestedServiceQuotaChangeHistory",
+				"states:ListStateMachines",
+				"states:DescribeStateMachine",
 				"states:ListExecutions",
 				"states:DescribeExecution",
 				"states:GetExecutionHistory"
