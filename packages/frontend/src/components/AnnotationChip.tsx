@@ -105,26 +105,33 @@ export function AnnotationChip({ annotation, isActive = false, onUpdate, onClick
         </div>
       </div>
 
-      {/* Assertion toggle (shown when active or hovered) */}
+      {/* Assertion toggle (smoothly revealed only when active to avoid hover layout-shift flicker) */}
       {onUpdate && status !== ANNOTATION_STATUS.REJECTED && (
         <div
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            'mt-2 pt-2 border-t border-border/60',
-            isActive ? 'block' : 'hidden group-hover:block',
+            'grid transition-[grid-template-rows,opacity,visibility] duration-150 ease-out',
+            isActive
+              ? 'grid-rows-[1fr] opacity-100 visible'
+              : 'grid-rows-[0fr] opacity-0 invisible pointer-events-none',
           )}
+          aria-hidden={!isActive}
         >
-          <Segmented
-            size="small"
-            value={assertion || 'positive'}
-            onChange={(value) => onUpdate({ assertion: value as Annotation['assertion'] })}
-            options={[
-              { label: 'Positive', value: 'positive' },
-              { label: 'Negated', value: 'negated' },
-              { label: 'Possible', value: 'possible' },
-            ]}
-            block
-          />
+          <div className="overflow-hidden">
+            <div className="mt-2 pt-2 border-t border-border/60">
+              <Segmented
+                size="small"
+                value={assertion || 'positive'}
+                onChange={(value) => onUpdate({ assertion: value as Annotation['assertion'] })}
+                options={[
+                  { label: 'Positive', value: 'positive' },
+                  { label: 'Negated', value: 'negated' },
+                  { label: 'Possible', value: 'possible' },
+                ]}
+                block
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
