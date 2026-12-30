@@ -4,8 +4,10 @@ import { DocumentEntity } from '../database/documents.entity';
 import type { Annotation, Relationship, AuditLog } from '../database/schemas';
 import {
   cleanAnnotationUpdates,
+  deriveDocumentStatus,
   filterUniqueAnnotations,
   generateDeterministicUuid,
+  isConditionalCheckFailedError,
   isConditionalDuplicateError,
   mapAnnotationItem,
   resolveAnnotationAuditAction,
@@ -48,8 +50,70 @@ export class AnnotationsService {
     return generateDeterministicUuid(documentId, startOffset, endOffset, label);
   }
 
-  async getAnnotationsByDocument(documentId: string): Promise<Annotation[]> {
-    const response = await AnnotationEntity.query.primary({ documentId }).go();
+  private async syncDocumentStatus(documentId: string): Promise<void> {
+    const MAX_RETRIES = 3;
+    try {
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const [docRes, annotations] = await Promise.all([
+          DocumentEntity.get({ id: documentId }).go({ consistent: true }),
+          this.getAnnotationsByDocument(documentId, { consistent: true }),
+        ]);
+        const doc = docRes.data;
+        if (!doc) return;
+
+        const currentStatus = doc.status;
+        const nextStatus = deriveDocumentStatus(annotations);
+        if (currentStatus === nextStatus) return;
+
+        const currentVersion = doc.statusVersion;
+        const nextVersion = (currentVersion ?? 0) + 1;
+
+        try {
+          const patch = DocumentEntity.patch({ id: documentId }).set({
+            status: nextStatus,
+            statusVersion: nextVersion,
+          });
+          if (currentVersion !== undefined) {
+            patch.where(({ statusVersion }, { eq }) =>
+              eq(statusVersion, currentVersion),
+            );
+          } else {
+            patch.where(({ statusVersion }, { notExists }) =>
+              notExists(statusVersion),
+            );
+          }
+          await patch.go();
+
+          await this.audit.createAuditLog(
+            documentId,
+            'DOCUMENT_STATUS_UPDATED',
+            `Document review status transitioned from "${currentStatus}" to "${nextStatus}".`,
+          );
+          return;
+        } catch (error: unknown) {
+          if (isConditionalCheckFailedError(error) && attempt < MAX_RETRIES) {
+            continue;
+          }
+          throw error;
+        }
+      }
+    } catch (error) {
+      console.error(
+        `Failed to sync document status for ${documentId}`,
+        error,
+      );
+    }
+  }
+
+  async getAnnotationsByDocument(
+    documentId: string,
+    options?: { consistent?: boolean },
+  ): Promise<Annotation[]> {
+    const response = options?.consistent
+      ? await AnnotationEntity.query
+          .primary({ documentId })
+          .go({ consistent: true })
+      : await AnnotationEntity.query.primary({ documentId }).go();
     return (response.data || []).map((item) => ({
       ...item,
       id: item.annotationId,
@@ -109,6 +173,7 @@ export class AnnotationsService {
       'ANNOTATION_CREATED',
       `Clinician manually created ${data.label} annotation: "${data.text}"`,
     );
+    await this.syncDocumentStatus(data.documentId);
     return {
       ...newAnnotation,
       source: newAnnotation.source,
@@ -175,6 +240,7 @@ export class AnnotationsService {
         'LLM_EXTRACTION_SUCCESS',
         `AI pipeline successfully completed clinical NER and extracted ${createdAnnotations.length} concepts.`,
       );
+      await this.syncDocumentStatus(documentId);
     }
 
     if (unexpectedErrors.length > 0) {
@@ -242,6 +308,10 @@ export class AnnotationsService {
         clinician,
       );
       await this.audit.createAuditLog(documentId, actionType, description);
+
+      if (updates.status !== undefined) {
+        await this.syncDocumentStatus(documentId);
+      }
 
       return { ...response.data, id: response.data.annotationId };
     } catch (error) {
@@ -325,6 +395,7 @@ export class AnnotationsService {
       'ANNOTATION_DELETED',
       `Clinician deleted annotation: "${item.text}"`,
     );
+    await this.syncDocumentStatus(documentId);
   }
 
   // Backward-compatible delegates

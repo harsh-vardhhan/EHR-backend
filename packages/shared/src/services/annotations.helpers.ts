@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import type { Annotation } from '../database/schemas';
+import type { Annotation, Document } from '../database/schemas';
 
 /**
  * Generates a 100% deterministic UUID v5-compatible string derived from the entity span.
@@ -28,6 +28,20 @@ export function buildAnnotationTupleKey(
   label: string,
 ): string {
   return `${startOffset}:${endOffset}:${label}`;
+}
+
+export function isConditionalCheckFailedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return String(error).includes('ConditionalCheckFailedException');
+  }
+  const err = error as { name?: string; message?: string; cause?: unknown };
+  if (
+    err.name === 'ConditionalCheckFailedException' ||
+    err.message?.includes('ConditionalCheckFailedException')
+  ) {
+    return true;
+  }
+  return err.cause ? isConditionalCheckFailedError(err.cause) : false;
 }
 
 export function isConditionalDuplicateError(error: unknown): boolean {
@@ -60,6 +74,24 @@ export function cleanAnnotationUpdates(
     }
   }
   return cleaned;
+}
+
+export function deriveDocumentStatus(
+  annotations: ReadonlyArray<Pick<Annotation, 'status'>>,
+): Document['status'] {
+  if (annotations.length === 0) {
+    return 'ready_for_review';
+  }
+  const reviewedCount = annotations.filter(
+    (ann) => ann.status !== 'suggested',
+  ).length;
+  if (reviewedCount === 0) {
+    return 'ready_for_review';
+  }
+  if (reviewedCount === annotations.length) {
+    return 'reviewed';
+  }
+  return 'in_progress';
 }
 
 export function resolveAnnotationAuditAction(

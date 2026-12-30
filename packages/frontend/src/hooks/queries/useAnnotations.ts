@@ -10,6 +10,7 @@ export function useAnnotations(documentId: string | undefined) {
     mutationFn: api.createAnnotation,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document', documentId] });
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to create annotation');
@@ -21,6 +22,7 @@ export function useAnnotations(documentId: string | undefined) {
       api.updateAnnotation(id, updates),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['document', documentId] });
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
     },
     onError: (error: Error) => {
       toast.error(error.message || 'Failed to update annotation');
