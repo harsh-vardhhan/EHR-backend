@@ -6,6 +6,7 @@ Globals:
   Function:
     Timeout: 30
     MemorySize: 256
+    Tracing: Active
     Architectures:
       - x86_64
 
@@ -102,7 +103,6 @@ Resources:
             - Effect: Allow
               Action:
                 - dynamodb:Query
-                - dynamodb:Scan
               Resource: !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${EhrTableName}/index/*"
     Metadata:
       DockerTag: latest
@@ -269,6 +269,13 @@ Resources:
                 Action:
                   - sqs:SendMessage
                 Resource: !GetAtt EhrAnnotationDLQ.Arn
+              - Effect: Allow
+                Action:
+                  - xray:PutTraceSegments
+                  - xray:PutTelemetryRecords
+                  - xray:GetSamplingRules
+                  - xray:GetSamplingTargets
+                Resource: "*"
 
   EhrClinicalPipelineStateMachine:
     Type: AWS::StepFunctions::StateMachine
@@ -276,6 +283,8 @@ Resources:
       StateMachineName: !Sub "${AWS::StackName}-ClinicalPipeline"
       StateMachineType: STANDARD
       RoleArn: !GetAtt EhrStateMachineRole.Arn
+      TracingConfiguration:
+        Enabled: true
       DefinitionString: !Sub
         - |
           {
